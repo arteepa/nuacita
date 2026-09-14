@@ -80,13 +80,14 @@ class ClipWriter:
         self.frames = 0
         self.failed = False
 
-    def append(self, pcm):
+    def append(self, pcm, start=None):
         if self.failed:
             return
         try:
             if not self.handle:
                 if shutil.disk_usage(self.store.root).free < 128 * 1024**2:
                     raise OSError('Poco espacio en disco; no se guardó el clip.')
+                self.started_at = start
                 self.cid = uuid.uuid4().hex
                 self.path = self.store.root / 'clips' / f'{self.cid}.wav'
                 self.handle = wave.open(str(self.path) + '.part', 'wb')
@@ -115,8 +116,8 @@ class ClipWriter:
         self.handle = None
         Path(str(self.path)+'.part').replace(self.path)
         with self.store.tx() as db:
-            db.execute('INSERT INTO clips(id,episode_id,filename,seconds,created) VALUES (?,?,?,?,?)',
-                       (self.cid, self.eid, self.path.name, self.frames/RATE, time.time()))
+            db.execute('INSERT INTO clips(id,episode_id,filename,seconds,created,start) VALUES (?,?,?,?,?,?)',
+                       (self.cid, self.eid, self.path.name, self.frames/RATE, time.time(), self.started_at))
 
 
 class Episodes:
@@ -154,7 +155,7 @@ class Episodes:
         for ep in list(self.pending):
             remaining = ep['end'] + 5 - start
             if remaining > 0:
-                ep['writer'].append(pcm[:int(min(remaining, end-start)*RATE)*2])
+                ep['writer'].append(pcm[:int(min(remaining, end-start)*RATE)*2],start)
             if end >= ep['end']+5:
                 ep['writer'].close()
                 self.pending.remove(ep)
@@ -166,11 +167,11 @@ class Episodes:
             self.active = dict(id=eid, end=end, writer=ClipWriter(self.store, eid))
             context = b''.join(self.ring)[-5*RATE*2:]
             if context:
-                self.active['writer'].append(context)
+                self.active['writer'].append(context,start-len(context)/2/RATE)
             if self.notify:
                 self.notify(eid, label, start)
         if self.active:
-            self.active['writer'].append(pcm)
+            self.active['writer'].append(pcm,start)
             if hit:
                 self.active['end'] = end
                 with self.store.tx() as db:
@@ -444,7 +445,7 @@ class Engine:
                     self.clipping=round(float(np.mean(np.abs(arr)>=.999))*100,2)
                     self.digital_zero_seconds = self.digital_zero_seconds+len(pcm)/2/RATE if not np.any(arr) else 0
                     if self.calibration_writer:
-                        self.calibration_writer.append(pcm)
+                        self.calibration_writer.append(pcm,at)
                         with self.store.tx() as db:
                             db.execute('UPDATE episodes SET end=? WHERE id=?',(at+len(pcm)/2/RATE,self.calibration_writer.eid))
                     hit, label, score=self.processor.process(at,pcm,scores)

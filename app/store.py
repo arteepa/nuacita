@@ -56,6 +56,8 @@ class Store:
           at REAL NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS quality_session ON quality(session_id,at);
         """)
+        if 'start' not in {r[1] for r in self.db.execute('PRAGMA table_info(clips)')}:
+            self.db.execute('ALTER TABLE clips ADD COLUMN start REAL')
         self.db.commit()
 
     @contextmanager
@@ -188,7 +190,7 @@ class Store:
     def episodes(self, sid):
         eps = self.rows('SELECT * FROM episodes WHERE session_id=? ORDER BY start DESC', (sid,))
         for e in eps:
-            e['clips'] = self.rows('SELECT id,seconds,available FROM clips WHERE episode_id=? ORDER BY created,id', (e['id'],))
+            e['clips'] = self.rows('SELECT id,start,seconds,available FROM clips WHERE episode_id=? ORDER BY created,id', (e['id'],))
             e['notification'] = self.one('SELECT state,attempts,error FROM notifications WHERE episode_id=?', (e['id'],))
         return eps
 

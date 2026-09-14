@@ -215,3 +215,29 @@ dialog p { font-size: .875rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Camera and practice review inherit the compact mobile controls. */
+.camera-live, .video-review { margin-top: 24px; }
+.camera-live video, .video-review video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--paper); border-radius: 10px; margin: 12px 0; }
+.camera-live .section-title, .video-review .section-title { gap: 12px; flex-wrap: wrap; }
+.camera-live .hint, .video-review .hint { margin-block: 8px; }
+.camera-form, #observation-form { display: grid; gap: 16px; padding-block: 12px; }
+.camera-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.video-controls { display: flex; align-items: end; gap: 8px 16px; flex-wrap: wrap; }
+.video-controls label { flex: 1 1 180px; }
+.video-review { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.video-gaps { margin-top: 12px; }
+#video-gaps { max-height: 180px; overflow-y: auto; }
+.observation { display: flex; justify-content: space-between; align-items: start; gap: 12px; border-top: 1px solid var(--line); padding-block: 8px; }
+.observation > div { min-width: 0; }
+.observation p { overflow-wrap: anywhere; font-size: .875rem; }
+.observation .text-button { text-align: left; white-space: normal; }
+#review-position { font-variant-numeric: tabular-nums; }
+#review-usb { display: none; }
+#active-controls:has(#mark-departure:not([hidden])) { grid-template-columns: 1fr 1fr; }
+#active-controls:has(#mark-departure:not([hidden])) #finish { grid-column: 1 / -1; }
+#practice-comparison { margin-bottom: 20px; }
+.comparison-scroll { overflow-x: auto; }
+.comparison-scroll table { border-collapse: collapse; width: 100%; font-size: .8125rem; }
+.comparison-scroll th, .comparison-scroll td { text-align: left; padding: 10px; vertical-align: top; border-bottom: 1px solid var(--line); min-width: 100px; }
+.comparison-scroll small { display: block; }

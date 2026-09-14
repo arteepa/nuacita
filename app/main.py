@@ -1,6 +1,9 @@
 import asyncio
 import json
 import logging
+import re
+import zipfile
+from collections import deque
 import os
 import shutil
 import subprocess
@@ -15,7 +18,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
@@ -23,10 +26,11 @@ from starlette.concurrency import run_in_threadpool
 from .audio import Engine, RATE, devices
 from .notifications import Notifications
 from .store import Store
+from .video import Video, MARKERS
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(name)s %(message)s')
 ROOT=Path(__file__).resolve().parent
-VERSION='0.1.0'
+VERSION='0.2.0'
 
 
 class SessionInput(BaseModel):
@@ -71,6 +75,20 @@ class NotesInput(BaseModel):
     notes: str=Field(max_length=4000)
 
 
+class CameraInput(BaseModel):
+    camera_enabled: bool=False
+    video_retention_days: int=Field(default=7,ge=1,le=30)
+    max_video_mb: int=Field(default=2048,ge=128,le=16384)
+    video_offset_seconds: float=Field(default=0,ge=-60,le=60,allow_inf_nan=False)
+    url: str | None=Field(default=None,max_length=2048)
+
+
+class ObservationInput(BaseModel):
+    kind: Literal['departure','return','lying','door','pacing','scratching','out_of_frame','note']
+    note: str=Field(default='',max_length=2000)
+    at: float | None=Field(default=None,allow_inf_nan=False)
+
+
 def retention(store):
     cfg=store.config()
     rows=store.rows('SELECT c.*,e.pinned FROM clips c JOIN episodes e ON e.id=c.episode_id WHERE c.available=1 ORDER BY c.created')
@@ -93,6 +111,7 @@ def create_app(data_dir=None,detector=None):
     store=Store(data_dir or os.environ.get('NUA_DATA','data'))
     notifications=Notifications(store)
     engine=Engine(store,os.environ.get('NUA_MODELS',str(ROOT.parent/'models')),detector,notifications.enqueue)
+    camera=Video(store)
     uploads=threading.Lock()
     background_stop=threading.Event()
 
@@ -100,6 +119,7 @@ def create_app(data_dir=None,detector=None):
     async def lifespan(app):
         engine.boot()
         notifications.boot()
+        camera.boot()
         def maintain():
             tick=0
             while not background_stop.wait(1):
@@ -115,12 +135,14 @@ def create_app(data_dir=None,detector=None):
         yield
         background_stop.set()
         engine.shutdown()
+        camera.shutdown()
         notifications.shutdown()
         maintenance_thread.join(timeout=3)
 
     app=FastAPI(title='Nua',version=VERSION,lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     app.state.store=store
     app.state.engine=engine
+    app.state.camera=camera
 
     @app.middleware('http')
     async def security(request,call_next):
@@ -135,7 +157,7 @@ def create_app(data_dir=None,detector=None):
         response=await call_next(request)
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
-        response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         response.headers['Cache-Control']='no-store'
         return response
 
@@ -159,7 +181,7 @@ def create_app(data_dir=None,detector=None):
     def status():
         cfg=store.config()
         return engine.status() | dict(version=VERSION,notifications_configured=notifications.configured,
-            notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'])
+            camera=camera.status(),notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'])
 
     @app.get('/api/devices')
     def get_devices():
@@ -196,15 +218,24 @@ def create_app(data_dir=None,detector=None):
 
     @app.post('/api/sessions',status_code=201)
     def start(body:SessionInput):
-        return engine.start(mode=body.mode)
+        s=engine.start(mode=body.mode)
+        if body.mode=='absence':
+            camera.mark(s['id'],'departure',at=s['start'])
+        return s
 
     @app.post('/api/session/finish')
     def finish():
-        return dict(id=engine.finish())
+        sid=engine.finish()
+        s=store.session(sid)
+        if s['source']=='microphone' and s['mode']!='calibration':
+            camera.mark(sid,'return',at=s['end'])
+        camera.wait_stopped()
+        return dict(id=sid)
 
     @app.post('/api/session/pause')
     def pause():
         engine.pause()
+        camera.wait_stopped()
         return dict(ok=True)
 
     @app.post('/api/session/resume')
@@ -217,12 +248,14 @@ def create_app(data_dir=None,detector=None):
         result=store.rows('SELECT id,start,end,status,source,mode,notes,finish_reason FROM sessions ORDER BY start DESC LIMIT 200')
         for s in result:
             s['summary']=store.summary(s['id'])
+            s['observations']=camera.observations(s['id'])
+            s['location']=store.session(s['id'])['config'].get('location','')
         return result
 
     @app.get('/api/sessions/{sid}')
     def session(sid:str):
         return dict(session=require_session(sid),summary=store.summary(sid),episodes=store.episodes(sid),intervals=store.intervals(sid),
-                    quality=[q|{'details':json.loads(q['details'])} for q in store.rows('SELECT at,kind,details FROM quality WHERE session_id=? ORDER BY at',(sid,))])
+                    video=camera.timeline(sid),observations=camera.observations(sid),quality=[q|{'details':json.loads(q['details'])} for q in store.rows('SELECT at,kind,details FROM quality WHERE session_id=? ORDER BY at',(sid,))])
 
     @app.put('/api/sessions/{sid}/notes')
     def notes(sid:str,body:NotesInput):
@@ -238,6 +271,7 @@ def create_app(data_dir=None,detector=None):
             if not s['end']:
                 raise ValueError('Termina la sesión antes de borrarla.')
             clips=store.rows('SELECT c.filename FROM clips c JOIN episodes e ON e.id=c.episode_id WHERE e.session_id=?',(sid,))
+            camera.delete(sid)
             with store.tx() as db:
                 db.execute('DELETE FROM sessions WHERE id=?',(sid,))
             for c in clips:
@@ -248,6 +282,87 @@ def create_app(data_dir=None,detector=None):
     def export(sid:str):
         data=session(sid)
         return JSONResponse(data,headers={'Content-Disposition':f'attachment; filename="nua-{sid}.json"'})
+
+    @app.get('/api/camera/config')
+    def camera_config():
+        return camera.config()
+
+    @app.put('/api/camera/config')
+    def camera_config_save(body:CameraInput):
+        with engine.lock:
+            return camera.configure(body.model_dump(exclude={'url'}),body.url)
+
+    @app.post('/api/camera/probe')
+    def camera_probe():
+        return camera.probe()
+
+    @app.get('/api/camera/live/{run_id}/{filename}')
+    def camera_live(run_id:str,filename:str):
+        status=camera.status()
+        run=camera.current
+        if not run or run['id']!=run_id or status['state']!='live':
+            raise HTTPException(404,'No hay video reciente. Espera la reconexión.')
+        if filename not in ('live.m3u8','live-init.mp4') and not re.fullmatch(r'live-\d{6}\.m4s',filename):
+            raise HTTPException(404,'Archivo no encontrado.')
+        path=camera.root/run_id/filename
+        if not path.is_file():
+            raise HTTPException(404,'El fragmento de video venció.')
+        return FileResponse(path,media_type='application/vnd.apple.mpegurl' if filename.endswith('.m3u8') else 'video/mp4')
+
+    @app.get('/api/videos/{vid}')
+    def video_part(vid:str):
+        part=store.one('SELECT * FROM video_parts WHERE id=? AND available=1',(vid,))
+        if not part or not (camera.root/part['filename']).is_file():
+            raise HTTPException(404,'Video no disponible; pudo vencer su retención.')
+        return FileResponse(camera.root/part['filename'],media_type='video/mp4',filename=f'nua-{vid}.mp4',content_disposition_type='inline')
+
+    @app.post('/api/sessions/{sid}/observations',status_code=201)
+    def add_observation(sid:str,body:ObservationInput):
+        require_session(sid)
+        return camera.mark(sid,body.kind,body.note,body.at)
+
+    @app.delete('/api/sessions/{sid}/observations/{oid}')
+    def delete_observation(sid:str,oid:str):
+        require_session(sid)
+        with store.tx() as db:
+            if not db.execute('DELETE FROM observations WHERE id=? AND session_id=?',(oid,sid)).rowcount:
+                raise HTTPException(404,'Observación no encontrada.')
+        return dict(ok=True)
+
+    @app.get('/api/sessions/{sid}/archive')
+    def archive(sid:str):
+        data=session(sid)
+        if data['session']['end'] is None or data['video']['pending']:
+            raise ValueError('Termina la sesión y espera a que cierre el video antes de exportar.')
+        files=[(camera.root/p['filename'],f"video/{p['id']}.mp4") for p in store.rows('SELECT * FROM video_parts WHERE session_id=? AND available=1',(sid,))]
+        files += [(store.root/'clips'/p['filename'],f"audio/{p['id']}.wav") for p in store.rows('SELECT c.* FROM clips c JOIN episodes e ON e.id=c.episode_id WHERE e.session_id=? AND c.available=1',(sid,))]
+        # Stream ZIP without duplicating a potentially large session on the Pi's disk.
+        def chunks():
+            pending=deque()
+            class Sink:
+                position=0
+                def write(self,b):
+                    pending.append(b)
+                    self.position+=len(b)
+                    return len(b)
+                def tell(self): return self.position
+                def flush(self): pass
+            with zipfile.ZipFile(Sink(),'w',compression=zipfile.ZIP_STORED) as z:
+                z.writestr('sesion.json',json.dumps(data,ensure_ascii=False,indent=2))
+                z.writestr('LEEME.txt','Video sin audio de cámara. El audio USB está en audio/. Los tiempos de video son aproximados; los huecos y ajustes están en sesion.json. Los archivos eliminados por retención no se incluyen. Cada MP4 es una parte consecutiva, ordenada por los tiempos de sesion.json.')
+                while pending: yield pending.popleft()
+                for path,name in files:
+                    try:
+                        source=path.open('rb')
+                    except FileNotFoundError:
+                        continue
+                    with source, z.open(name,'w',force_zip64=True) as dest:
+                        while block:=source.read(256*1024):
+                            dest.write(block)
+                            while pending: yield pending.popleft()
+                    while pending: yield pending.popleft()
+            while pending: yield pending.popleft()
+        return StreamingResponse(chunks(),media_type='application/zip',headers={'Content-Disposition':f'attachment; filename="nua-{sid}.zip"'})
 
     @app.put('/api/episodes/{eid}/review')
     def review(eid:str,body:ReviewInput):

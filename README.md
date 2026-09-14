@@ -1,4 +1,4 @@
-# Nua · Bitácora de audio
+# Nua · Prácticas y bitácora
 
 Aplicación personal para Raspberry Pi 4: registra vocalizaciones durante sesiones de ausencia y permite revisar clips desde una web móvil en español. El audio se procesa localmente. El silencio no demuestra calma y el modelo no identifica a Nua.
 
@@ -62,4 +62,20 @@ En macOS, si no hay runtime TFLite, la web muestra el detector no disponible. La
 
 La detección todavía no está calibrada para Nua, la habitación ni el micrófono. No identifica individuos ni ansiedad. El audio fuera de alcance y los quejidos suaves pueden pasar inadvertidos. Tras reiniciar el servicio se cierra cualquier sesión interrumpida y se requiere iniciar otra manualmente, para no grabar sin que lo sepas. Los parámetros cambian sólo sin sesión activa. Cambiar dispositivo, ubicación o sensibilidad desactiva la validación y los avisos.
 
-Retención de clips: 7 días / 512 MB inicialmente. El historial tiene retención manual; los clips conservados pueden exceder el límite y la captura de clips se interrumpe si quedan menos de 128 MiB libres. No existe respaldo externo. La app no escucha fuera de sesiones ni realiza diagnósticos, video, premios ni reproducción automática.
+Retención de clips: 7 días / 512 MB inicialmente. El historial tiene retención manual; los clips conservados pueden exceder el límite y la captura de clips se interrumpe si quedan menos de 128 MiB libres. No existe respaldo externo. La app no escucha fuera de sesiones ni realiza diagnósticos, premios o reproducción automática hacia Nua. El video opcional se captura sólo en sesiones activas.
+
+
+## Cámara y entrenamiento (0.2.0)
+
+Integración opcional con el stream H.264 de IDisposable Wyze Bridge: cámara en vivo, grabación
+por sesión, observaciones con hora, revisión de video desde episodios, clips USB alineados
+aproximadamente, comparación de prácticas y descarga ZIP. **La Wyze real aún no está conectada.**
+
+En **Ajustes → Cámara Wyze**, guardar la dirección del puente, comprobar acceso y habilitar la
+grabación. En **Ahora**, seleccionar **Entrenamiento → Preparar práctica**, después **Salimos**
+y **Regresamos**. Audio y video se pausan juntos. La comparación aparece en Historial al tener
+al menos dos prácticas terminadas. Las observaciones se pueden añadir incluso sin video.
+
+Instrucciones del puente, credenciales, retención, sincronización y prueba con hardware:
+[docs/CAMERA.md](docs/CAMERA.md). `compose.wyze.yaml` es un override opcional; el Compose base
+sigue arrancando sólo Nua. No se instaló el puente ni se desplegó esta versión en el Pi.

@@ -7,11 +7,11 @@ Python, FastAPI, SQLite y HTML/CSS/JavaScript; Docker Compose para ARM64. Propue
 ## Users
 Pablo y su esposa, desde iPhone, durante ausencias de casa.
 ## Product Purpose
-Registrar vocalizaciones, escuchar clips y revisar ausencias con evidencia observable.
+Registrar vocalizaciones y video de prácticas, revisar episodios y observaciones con hora, y comparar ausencias con evidencia observable.
 ## Operating Context
-Raspberry Pi 4 de 8 GB, Raspberry Pi OS Lite, micrófono USB pendiente, SSH por Tailscale. La cámara Wyze se consulta manualmente.
+Raspberry Pi 4 de 8 GB, Raspberry Pi OS Lite, micrófono USB pendiente, SSH por Tailscale. Wyze Cam v4 disponible; integración opcional vía IDisposable pendiente de conexión real.
 ## Capabilities and Constraints
-Sesiones manuales, pausa, eventos, correcciones, resumen determinista, archivos WAV de prueba y diagnóstico del micrófono. Procesamiento local. Sin video ni inferencia clínica. Notificaciones desactivadas hasta calibrar.
+Sesiones manuales, pausa, eventos, correcciones, resumen determinista, archivos WAV de prueba y diagnóstico del micrófono. Procesamiento local de audio. Video opcional por sesión, observaciones con hora, revisión, comparación y exportación; sin inferencia clínica. Notificaciones desactivadas hasta calibrar.
 ## Brand Commitments
 Prioridad móvil confirmada: mínimo texto y elementos visibles, uso compacto del espacio. Al abrir la app, Pablo consulta primero el estado actual y los últimos sonidos; historial y ajustes van en vistas aparte.
 Español claro. El usuario aceptó una bitácora sencilla con estado y Salimos arriba, episodios y sesiones debajo.

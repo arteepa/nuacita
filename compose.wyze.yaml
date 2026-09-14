@@ -1,0 +1,27 @@
+# Optional override: docker compose -f compose.yaml -f compose.wyze.yaml up -d
+# Nua and the bridge communicate on the private Compose network.
+services:
+  wyze-bridge:
+    image: idisposablegithub365/wyze-bridge:4.5.0
+    restart: unless-stopped
+    init: true
+    env_file:
+      - /etc/piserver/secrets/nuacita/wyze.env
+    environment:
+      MODEL_OVERRIDES: HL_CAM4:is_webrtc=true
+      RECORD_ALL: "false"
+      SNAPSHOT_INTERVAL: "0"
+      BRIDGE_AUTH: "true"
+    volumes:
+      - ./data/wyze-bridge:/config
+    ports:
+      - "127.0.0.1:5080:5080"
+    # RTSP is accessible only to services on the Compose network.
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 100
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

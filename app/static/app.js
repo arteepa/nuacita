@@ -111,6 +111,7 @@ function renderState() {
   $('#elapsed').textContent=active?duration(seconds):'';
   $('.session-clock').hidden=!active;
   $('#setup-note').hidden=!!active || !!state.device;
+  CameraUI.status(state,stale);
   $('#version').textContent=`v${state.version}`;
   $('#notification-state').textContent=state.notifications_enabled?'Avisos activados':'Avisos desactivados';
 }
@@ -120,6 +121,7 @@ function sessionTitle(s) {
   return s.mode==='training'?'Salida de entrenamiento':'Ausencia';
 }
 function renderSessions() {
+  CameraUI.comparison();
   const items=sessions.filter(s=>filter==='all' || (filter==='test')===(s.source==='wav'||s.mode==='calibration'));
   const html=items.length?items.map(s=>`<button class="session-item ${s.id===selected?'selected':''}" data-sid="${s.id}" ${s.id===selected?'aria-current="true"':''}><span><strong>${esc(clock(s.start,true))}${s.end===null?' · En curso':''}</strong><span class="session-meta">${sessionTitle(s)} · ${duration(s.summary.total)}</span></span><span class="session-count">${s.summary.episodes}<small>${s.summary.episodes===1?'episodio':'episodios'}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>`).join(''):`<div class="empty"><p>${filter==='test'?'Aún no hay pruebas.':'Aún no hay ausencias.'}</p>${filter==='test'?'<a class="text-link" href="#probar">Probar audio</a>':'<a class="text-link" href="#bitacora">Ir a Ahora</a>'}</div>`;
   if(html===listSignature) return;
@@ -141,6 +143,7 @@ function reviewForm(e) {
   return `<details ${reviewDrafts.has(e.id)?'open':''}><summary>Revisar<span class="review-summary">${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span></summary><div class="review-downloads"><p class="hint">Episodio de ${duration(e.end-e.start)}.</p>${e.clips.filter(c=>c.available).map((c,i)=>`<a href="/api/clips/${c.id}" download="nua-${c.id}.wav">Descargar ${e.clips.length>1?'clip '+(i+1):'clip'} · ${duration(c.seconds)} con contexto</a>`).join('')}</div><form class="review-form" data-eid="${e.id}"><div class="form-grid"><label>¿Quién se escucha?<select name="review">${option('pending','Sin revisar')}${option('nua','Nua')}${option('other','Otro sonido')}${option('uncertain','No estoy seguro')}</select></label><label>Tipo de sonido<select name="corrected_label">${[['','Sin corregir'],['bark','Ladrido'],['howl','Aullido'],['whimper','Quejido'],['other','Otro']].map(([v,l])=>`<option value="${v}" ${e.corrected_label===v?'selected':''}>${l}</option>`).join('')}</select></label></div><label>Nota<textarea name="note" maxlength="2000" placeholder="Por ejemplo: había un perro afuera.">${esc(e.note)}</textarea></label><label>Revisado por<input name="author" value="${esc(e.author)}" maxlength="80" placeholder="Tu nombre (opcional)"></label><label class="check"><input name="pinned" type="checkbox" ${e.pinned?'checked':''}><span>Conservar este clip para calibrar</span></label><button class="button secondary" type="submit">Guardar revisión</button><span class="review-result" role="status">${reviewDrafts.has(e.id)?' Sin guardar':''}</span></form></details>`;
 }
 function renderDetail(data) {
+  CameraUI.detach();
   detail=data;
   const {session:s,summary:m,episodes:eps,intervals}=data;
   const first=m.first_detection===null?'Sin vocalizaciones detectadas.':`Primera detección a los ${duration(m.first_detection)}.${m.gaps_before_first?' Hubo intervalos sin información o en pausa antes; podría haber vocalizaciones anteriores.':''}`;
@@ -152,10 +155,12 @@ function renderDetail(data) {
     <div class="timeline" role="img" aria-label="Cobertura de la sesión: ${Object.entries(m.seconds).map(([k,v])=>`${kindNames[k]} ${duration(v)}`).join(', ')}"></div>
     <details class="coverage-details"><summary><span>${Math.round(m.coverage*100)}% analizado</span><span>Ver resumen</span></summary><div class="summary-legend">${Object.entries(m.seconds).map(([k,v])=>`<div><span class="legend-dot ${k}"></span><span>${kindNames[k]}</span><strong>${duration(v)}</strong></div>`).join('')}</div><p class="summary-facts">${esc(first)}<br>${m.reviewed} revisados${m.episodes?' · Más largo: '+duration(m.longest_episode):''}</p><p class="hint">Sin detecciones no significa calma. El detector no identifica a Nua.</p></details>
     ${reason?'<p class="inline-error">'+esc(reason)+'</p>':''}
+    <div id="video-review-slot"></div>
     <div class="section-title episode-title"><h2>Últimos sonidos</h2><span class="muted">${m.episodes} ${m.episodes===1?'episodio':'episodios'}</span></div>
-    <div class="episode-list">${eps.length?[...eps].sort((a,b)=>b.start-a.start).map(e=>`<article class="episode"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3><time>${s.source==='wav'?'+'+duration(e.start-s.start):clock(e.start)}</time></div><p class="episode-duration">${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>c.available?`<audio controls preload="none" aria-label="Escuchar ${esc(names[e.label]||'episodio')}, parte ${i+1}"><source src="/api/clips/${c.id}" type="audio/wav"></audio>${e.clips.length>1?`<p>Parte ${i+1} · ${duration(c.seconds)} con contexto</p>`:''}`:'<p>Clip eliminado por retención.</p>').join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${e.notification?`<p>Aviso: ${esc({accepted:'aceptado; recepción no confirmada',pending:'pendiente',failed:'falló el envío',expired:'caducado',suppressed:'agrupado',cancelled:'cancelado'}[e.notification.state]||e.notification.state)}</p>`:''}${reviewForm(e)}</article>`).join(''):'<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>'}</div>
+    <div class="episode-list">${eps.length?[...eps].sort((a,b)=>b.start-a.start).map(e=>`<article class="episode"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3><time>${s.source==='wav'?'+'+duration(e.start-s.start):clock(e.start)}</time></div><p class="episode-duration">${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>c.available?`<audio controls preload="none" aria-label="Escuchar ${esc(names[e.label]||'episodio')}, parte ${i+1}"><source src="/api/clips/${c.id}" type="audio/wav"></audio>${e.clips.length>1?`<p>Parte ${i+1} · ${duration(c.seconds)} con contexto</p>`:''}`:'<p>Clip eliminado por retención.</p>').join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${e.notification?`<p>Aviso: ${esc({accepted:'aceptado; recepción no confirmada',pending:'pendiente',failed:'falló el envío',expired:'caducado',suppressed:'agrupado',cancelled:'cancelado'}[e.notification.state]||e.notification.state)}</p>`:''}${s.source!=='wav'&&s.mode!=='calibration'?`<button type="button" class="text-button" data-episode-video="${e.id}">Ver qué pasó</button>`:''}${reviewForm(e)}</article>`).join(''):'<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>'}</div>
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
-    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?'activados':'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
+    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?'activados':'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?`<a href="/api/sessions/${s.id}/archive" download>Descargar práctica (ZIP)</a>`:''}${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
+  CameraUI.mount(data);
   const bar=$('.timeline');
   intervals.forEach(i=>{const el=document.createElement('span');el.className=`segment-${i.kind}`;el.style.flexGrow=i.end-i.start;el.title=`${kindNames[i.kind]}: ${duration(i.end-i.start)}`;bar.append(el);});
   $$('.review-form').forEach(form=>{
@@ -196,7 +201,7 @@ async function loadDetail(force=false) {
   if(sid!==selected) return;
   const signature=JSON.stringify(data);
   // Do not replace an audio player or an edited form under the user's hands.
-  const interacting=(document.activeElement!==$('#session-detail') && $('#session-detail').contains(document.activeElement)) || $$('#session-detail details[open]').length || $$('#session-detail audio').some(x=>!x.paused);
+  const interacting=(document.activeElement!==$('#session-detail') && $('#session-detail').contains(document.activeElement)) || $$('#session-detail details[open]').length || $$('#session-detail audio, #session-detail video').some(x=>!x.paused);
   if(force || (!interacting && signature!==detailSignature)) {renderDetail(data); detailSignature=signature;}
 }
 async function poll() {
@@ -224,6 +229,7 @@ async function diagnostics() {
   $('#diagnostic-warning').textContent=d.model_error || d.capture_error || (d.digital_zero_seconds>30?(d.last_source==='wav'?'La última prueba WAV contiene silencio digital; no es una medición del micrófono.':'Hay silencio digital prolongado. Comprueba el micrófono; esto por sí solo no confirma una avería.'):(d.last_source==='wav'?'Las últimas mediciones corresponden a un archivo WAV de prueba, no al micrófono.':d.last_analysis?'Las últimas mediciones corresponden a la captura del micrófono.':'Todavía no hay mediciones de audio.'));
 }
 async function loadSettings() {
+  await CameraUI.loadConfig();
   const [cfg,dev]=await Promise.all([api('/api/settings'),api('/api/devices')]);
   const select=$('#device');select.innerHTML='<option value="auto">Automático</option>'+dev.devices.map(d=>`<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.card)})</option>`).join('');
   if(cfg.device!=='auto' && !dev.devices.some(d=>d.id===cfg.device)) select.insertAdjacentHTML('beforeend',`<option value="${esc(cfg.device)}">${esc(cfg.device)} · desconectado</option>`);
@@ -270,4 +276,4 @@ window.addEventListener('hashchange',view);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 window.addEventListener('online',poll);
 window.addEventListener('offline',()=>{online=false;renderState();});
-view();poll();setInterval(poll,3000);setInterval(renderState,1000);
+CameraUI.init();view();poll();setInterval(poll,3000);setInterval(renderState,1000);

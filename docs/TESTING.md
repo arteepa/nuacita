@@ -54,3 +54,26 @@ No se ha comprobado recuperación tras reinicio completo de la Pi, recepción re
 Se revisaron portada y detalle en escritorio y a 390 × 844 px, incluyendo reproducción visible, corrección, notas y estados. La revisión independiente encontró y cerró un fallo de pérdida de borradores al terminar/refrescar sesiones. Prueba real en navegador: escribir nota sin guardar en una calibración, terminarla y comprobar texto intacto + «Sin guardar»; después cambiar entre sesiones con una revisión pendiente y comprobar su conservación. Se guardaron los textos de prueba para no dejar borradores pendientes en el navegador.
 
 Los borradores viven sólo en memoria de la página. Las actualizaciones de datos y cambios de sesión los conservan. Recargar o cerrar muestra el aviso del navegador; para persistir hay que pulsar Guardar. La revisión fue limitada a las capturas y código inspeccionados, no una auditoría de VoiceOver ni de captura USB.
+
+
+## Ampliación de cámara y prácticas · 2026-09-14
+
+Pruebas en `tests/test_video.py`: credenciales fuera de API/exportaciones, permisos del secreto,
+observaciones fuera de rango, ZIP con medios, borrado, huecos/retención, marcas de salida y
+regreso, timestamps de clips USB con contexto y cortes, recuperación de MP4 incompleto.
+La prueba de integración usa FFmpeg real y un patrón sintético H.264: valida HLS en vivo,
+cierre de una práctica menor de 10 segundos, pausa, reanudación y dos tramos independientes.
+No contacta a Wyze ni graba un micrófono real. Suite previa de audio conservada.
+
+Resultado local: **25 pruebas pasan**, con dos advertencias de deprecación del cliente de
+tests. También se comprueba que un puente inaccesible no cierra la sesión de audio ni impide
+guardar sus episodios y que la ruta HLS sólo sirve archivos permitidos del tramo vigente.
+Se verificaron en navegador reproducción HLS, preparación, salida, pausa, reanudación,
+regreso, salto desde episodio a video, huecos y guardado de una observación. La revisión
+independiente de capturas móvil/escritorio y código terminó con disposición `ship` para
+esta ampliación; no sustituye las pruebas con hardware.
+
+Vista aislada con datos sintéticos en `artifacts/camera_preview.py` (fuera del producto) para
+revisión móvil/escritorio y flujos. La compatibilidad con firmware 4.52.10.7103, autenticación
+de Wyze y prueba de estabilidad de 30–60 min en Pi siguen pendientes. Esta ampliación no se
+ha desplegado al servidor.
