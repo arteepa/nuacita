@@ -1,0 +1,9 @@
+.venv
+.git
+data
+artifacts
+.impeccable
+__pycache__
+.pytest_cache
+*.wav
+.env

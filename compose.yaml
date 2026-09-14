@@ -1,0 +1,34 @@
+name: nuacita
+services:
+  app:
+    build: .
+    image: nuacita:0.1.0
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8087:8080"
+    volumes:
+      - ./data:/data
+      - /dev/snd:/dev/snd
+    group_add:
+      - "29"
+    device_cgroup_rules:
+      - 'c 116:* rwm'
+    env_file:
+      - /etc/piserver/secrets/nuacita/app.env
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: 2.0
+    pids_limit: 100
+    stop_grace_period: 20s
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f8"><meta name="apple-mobile-web-app-title" content="Nua">
+  <title>Nua · Bitácora de audio</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<!-- THESIS: Una app de bolsillo: estado, una acción y sonidos. Dirección fijada por el pedido de mínima cantidad de elementos.
+OWN-WORLD: Blanco frío, tinta grafito, acento verde pino; tipografía de sistema y filas compactas.
+STORY: Ver la captura, iniciar o terminar una ausencia y escuchar; el historial y la configuración tienen su propio lugar.
+FIRST VIEWPORT: Cabecera de 64 px, estado y acción en un bloque breve, últimos episodios debajo, tres destinos al pie en móvil.
+FORM: Control móvil de una columna, código directo; brief del usuario, sin comp raster.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
+<header class="header"><a class="brand" href="#bitacora" aria-label="Nua, inicio">nua<span>.</span></a><span id="connection" class="connection" role="status">Conectando</span></header>
+<nav class="nav" aria-label="Principal">
+<a href="#bitacora" data-view="bitacora" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>Ahora</span></a>
+<a href="#historial" data-view="historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2"/></svg><span>Historial</span></a>
+<a href="#ajustes" data-view="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg><span>Ajustes</span></a></nav>
+<main id="main">
+<div id="message" role="status" hidden></div>
+<section id="view-bitacora" class="view">
+<section class="session-panel" aria-labelledby="state-title">
+<div class="status-heading"><span id="state-dot" class="state-dot" aria-hidden="true"></span><h1 id="state-title">Conectando…</h1><span id="source-badge" class="badge" hidden>Prueba WAV</span></div>
+<p id="state-reason" class="state-reason">Consultando la captura.</p>
+<div class="session-clock"><span id="operation">Sin sesión</span><span id="elapsed" class="elapsed"></span></div>
+<div class="session-actions"><div id="start-controls"><label for="mode" class="sr-only">Tipo de salida</label><select id="mode"><option value="absence">Ausencia</option><option value="training">Entrenamiento</option></select><button id="start" class="button primary" disabled>Salimos</button></div><div id="active-controls" hidden><button id="pause" class="button secondary">Pausar</button><button id="finish" class="button primary">Regresamos</button></div></div>
+<details class="capture-info"><summary>Detalles de captura</summary><p id="last-update" class="hint"></p><p id="notification-state" class="hint">Avisos desactivados</p></details>
+</section>
+<a id="setup-note" class="setup-note" href="#probar" hidden><span>Conecta y prueba el micrófono</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+
+<div id="home-detail"><section id="session-detail" class="detail" aria-label="Detalle de sesión"><div class="empty"><h2>Aún no hay salidas</h2><p>Usa «Salimos» para empezar a registrar sonidos.</p></div></section></div>
+</section>
+<section id="view-historial" class="view" hidden>
+<div class="page-heading"><h1>Historial</h1><button id="refresh" class="icon-button" aria-label="Actualizar sesiones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></button></div>
+<div class="ledger-layout"><aside class="history"><div class="filters" role="group" aria-label="Filtrar sesiones"><button data-filter="real" aria-pressed="true">Ausencias</button><button data-filter="test" aria-pressed="false">Pruebas</button><button data-filter="all" aria-pressed="false">Todas</button></div><div id="session-list" class="session-list"><p class="muted">Cargando…</p></div></aside><div id="history-detail"><button id="back-history" class="text-button back-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Sesiones</button></div></div>
+</section>
+  <section id="view-probar" class="view" hidden>
+    <a class="text-button back-button" href="#ajustes">Volver a ajustes</a><div class="page-heading"><h1>Probar audio</h1></div>
+    <div class="testing-grid"><section class="test-section"><h2>Micrófono USB</h2><p>Conéctalo a la Raspberry y graba una muestra.</p><div id="microphone-list" class="device-list">Buscando dispositivos…</div><button id="scan" class="button secondary">Buscar micrófono</button><button id="calibrate" class="button primary">Grabar prueba de 20 s</button><p class="hint">Guarda una muestra aunque no haya vocalizaciones. Habla normalmente y comprueba el nivel.</p></section>
+    <section class="test-section"><h2>Archivo WAV</h2><p>Analiza un WAV. Sólo se conservan los clips detectados.</p><form id="upload-form"><label class="file-zone" for="wav-file"><strong>Seleccionar un archivo WAV</strong><span>Hasta 40 MB y 20 minutos</span><input type="file" id="wav-file" accept=".wav,audio/wav" required></label><button class="button primary" type="submit" id="upload">Analizar archivo</button></form><details class="synthetic"><summary>Prueba sin grabación</summary><p>Procesa 10 segundos de silencio digital para comprobar que el modelo y el resumen funcionan. No valida la detección de ladridos.</p><button id="synthetic" class="text-button">Ejecutar prueba de silencio</button></details></section></div>
+    <details class="diagnostics"><summary>Estado del equipo</summary><div class="section-title"><button id="diagnose" class="text-button">Actualizar diagnóstico</button></div><dl id="diagnostic-grid" class="diagnostic-grid"></dl><p id="diagnostic-warning" class="hint"></p></details>
+    <details class="test-guide"><summary>Cómo validar el micrófono</summary><ol><li>Haz la grabación de 20 segundos y escucha la muestra con audífonos.</li><li>Inicia una sesión en casa y comprueba que llega audio. Después, prueba 30–60 minutos de captura y una reconexión USB.</li><li>Revisa grabaciones con vocalizaciones y con otros sonidos. Marca qué era Nua, qué era otro sonido y qué no está claro.</li><li>Configura los avisos sólo después de calibrar el detector. Prueba su recepción con el iPhone bloqueado.</li></ol></details>
+  </section>
+  <section id="view-ajustes" class="view" hidden>
+    <div class="page-heading"><h1>Ajustes</h1></div><a href="#probar" class="settings-link">Probar audio <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <form id="settings-form" class="settings-form">
+      <details class="setting-group" open><summary>Captura y contexto</summary><fieldset><legend class="sr-only">Captura y contexto</legend><div class="form-grid"><label>Micrófono<select id="device" name="device"><option value="auto">Automático</option></select></label><label>Ubicación<input name="location" maxlength="120" placeholder="Casa · junto a su cama"></label><label>Zona horaria<input name="timezone" placeholder="America/Hermosillo" required></label></div><p class="hint">Si cambias el micrófono, su ubicación o la sensibilidad, habrá que volver a validar el detector.</p></fieldset></details>
+      <details class="setting-group"><summary>Detección</summary><fieldset><legend class="sr-only">Detección</legend><p>Son valores iniciales, todavía sin calibrar para Nua. Los puntajes no representan un porcentaje de ansiedad.</p><div class="form-grid"><label>Umbral para iniciar<input name="threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Umbral para continuar<input name="release_threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Pausa entre episodios (s)<input name="gap_seconds" type="number" min="1" max="10" step="0.5" required></label></div><label class="check"><input type="checkbox" name="whimpers"><span>Incluir quejidos caninos <small>Experimental; puede omitir sonidos suaves o confundirlos.</small></span></label></fieldset></details>
+      <details class="setting-group"><summary>Clips y privacidad</summary><fieldset><legend class="sr-only">Clips y privacidad</legend><div class="form-grid"><label>Conservar clips (días)<input name="retention_days" type="number" min="1" max="90" required></label><label>Límite de clips (MB)<input name="max_clip_mb" type="number" min="32" max="4096" required></label></div><p class="hint">Los clips marcados «Conservar» no se borran automáticamente. El historial se conserva hasta que elimines la sesión. No hay respaldo externo configurado.</p></fieldset></details>
+      <details class="setting-group"><summary>Avisos al iPhone</summary><fieldset><legend class="sr-only">Avisos al iPhone</legend><p id="push-status">Comprobando configuración…</p><label class="check"><input type="checkbox" name="calibrated"><span>Ya revisé grabaciones y validé este detector en esta ubicación.</span></label><label class="check"><input type="checkbox" name="notifications"><span>Activar notificaciones de posibles vocalizaciones.</span></label><button id="test-push" class="text-button" type="button">Enviar aviso de prueba</button><p class="hint">Se envía texto, nunca audio. Los avisos caducan al minuto. Sin internet, la captura continúa; este servidor no puede avisarte de su propia desconexión.</p></fieldset></details>
+      <button type="submit" class="button primary" id="save-settings">Guardar ajustes</button><span id="settings-result" role="status"></span>
+    </form>
+  </section>
+</main>
+<footer><details><summary>Acerca de Nua <span id="version">v0.1.0</span></summary><p>Audio local. No detectar vocalizaciones no demuestra calma. El detector no identifica a Nua frente a otros perros.</p></details></footer>
+<dialog id="delete-dialog"><form method="dialog"><h2>¿Borrar esta sesión?</h2><p>Se eliminarán su historial, revisiones y todos sus clips, incluidos los que marcaste para conservar.</p><div class="dialog-actions"><button class="button secondary" value="cancel">Conservar sesión</button><button class="button danger" value="delete">Borrar sesión</button></div></form></dialog>
+</body>
+</html>

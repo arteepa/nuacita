@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-14T03:10:08.543246+00:00",
+  "title": "Design System: Nua",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Gris frío",
+        "tonalRamp": [
+          "oklch(0.150 0.00171 247.84)",
+          "oklch(0.264 0.00171 247.84)",
+          "oklch(0.379 0.00171 247.84)",
+          "oklch(0.493 0.00171 247.84)",
+          "oklch(0.607 0.00171 247.84)",
+          "oklch(0.721 0.00171 247.84)",
+          "oklch(0.836 0.00171 247.84)",
+          "oklch(0.950 0.00171 247.84)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "Blanco",
+        "tonalRamp": [
+          "oklch(0.150 0.00000 0.00)",
+          "oklch(0.264 0.00000 0.00)",
+          "oklch(0.379 0.00000 0.00)",
+          "oklch(0.493 0.00000 0.00)",
+          "oklch(0.607 0.00000 0.00)",
+          "oklch(0.721 0.00000 0.00)",
+          "oklch(0.836 0.00000 0.00)",
+          "oklch(0.950 0.00000 0.00)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "tonalRamp": [
+          "oklch(0.150 0.01463 166.52)",
+          "oklch(0.264 0.01463 166.52)",
+          "oklch(0.379 0.01463 166.52)",
+          "oklch(0.493 0.01463 166.52)",
+          "oklch(0.607 0.01463 166.52)",
+          "oklch(0.721 0.01463 166.52)",
+          "oklch(0.836 0.01463 166.52)",
+          "oklch(0.950 0.01463 166.52)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Texto secundario",
+        "tonalRamp": [
+          "oklch(0.150 0.01346 161.70)",
+          "oklch(0.264 0.01346 161.70)",
+          "oklch(0.379 0.01346 161.70)",
+          "oklch(0.493 0.01346 161.70)",
+          "oklch(0.607 0.01346 161.70)",
+          "oklch(0.721 0.01346 161.70)",
+          "oklch(0.836 0.01346 161.70)",
+          "oklch(0.950 0.01346 161.70)"
+        ]
+      },
+      "forest": {
+        "role": "primary",
+        "displayName": "Verde pino",
+        "tonalRamp": [
+          "oklch(0.150 0.07954 163.68)",
+          "oklch(0.264 0.07954 163.68)",
+          "oklch(0.379 0.07954 163.68)",
+          "oklch(0.493 0.07954 163.68)",
+          "oklch(0.607 0.07954 163.68)",
+          "oklch(0.721 0.07954 163.68)",
+          "oklch(0.836 0.07954 163.68)",
+          "oklch(0.950 0.07954 163.68)"
+        ]
+      },
+      "tint": {
+        "role": "primary",
+        "displayName": "Verde tenue",
+        "tonalRamp": [
+          "oklch(0.150 0.01162 162.04)",
+          "oklch(0.264 0.01162 162.04)",
+          "oklch(0.379 0.01162 162.04)",
+          "oklch(0.493 0.01162 162.04)",
+          "oklch(0.607 0.01162 162.04)",
+          "oklch(0.721 0.01162 162.04)",
+          "oklch(0.836 0.01162 162.04)",
+          "oklch(0.950 0.01162 162.04)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divisor",
+        "tonalRamp": [
+          "oklch(0.150 0.00670 160.06)",
+          "oklch(0.264 0.00670 160.06)",
+          "oklch(0.379 0.00670 160.06)",
+          "oklch(0.493 0.00670 160.06)",
+          "oklch(0.607 0.00670 160.06)",
+          "oklch(0.721 0.00670 160.06)",
+          "oklch(0.836 0.00670 160.06)",
+          "oklch(0.950 0.00670 160.06)"
+        ]
+      },
+      "red": {
+        "role": "semantic",
+        "displayName": "Error y borrado",
+        "tonalRamp": [
+          "oklch(0.150 0.15855 27.92)",
+          "oklch(0.264 0.15855 27.92)",
+          "oklch(0.379 0.15855 27.92)",
+          "oklch(0.493 0.15855 27.92)",
+          "oklch(0.607 0.15855 27.92)",
+          "oklch(0.721 0.15855 27.92)",
+          "oklch(0.836 0.15855 27.92)",
+          "oklch(0.950 0.15855 27.92)"
+        ]
+      },
+      "quiet": {
+        "role": "semantic",
+        "displayName": "Sin detecciones",
+        "tonalRamp": [
+          "oklch(0.150 0.05143 160.72)",
+          "oklch(0.264 0.05143 160.72)",
+          "oklch(0.379 0.05143 160.72)",
+          "oklch(0.493 0.05143 160.72)",
+          "oklch(0.607 0.05143 160.72)",
+          "oklch(0.721 0.05143 160.72)",
+          "oklch(0.836 0.05143 160.72)",
+          "oklch(0.950 0.05143 160.72)"
+        ]
+      },
+      "detected": {
+        "role": "semantic",
+        "displayName": "Con detecciones",
+        "tonalRamp": [
+          "oklch(0.150 0.12480 65.49)",
+          "oklch(0.264 0.12480 65.49)",
+          "oklch(0.379 0.12480 65.49)",
+          "oklch(0.493 0.12480 65.49)",
+          "oklch(0.607 0.12480 65.49)",
+          "oklch(0.721 0.12480 65.49)",
+          "oklch(0.836 0.12480 65.49)",
+          "oklch(0.950 0.12480 65.49)"
+        ]
+      },
+      "unknown": {
+        "role": "semantic",
+        "displayName": "Sin información",
+        "tonalRamp": [
+          "oklch(0.150 0.01510 258.36)",
+          "oklch(0.264 0.01510 258.36)",
+          "oklch(0.379 0.01510 258.36)",
+          "oklch(0.493 0.01510 258.36)",
+          "oklch(0.607 0.01510 258.36)",
+          "oklch(0.721 0.01510 258.36)",
+          "oklch(0.836 0.01510 258.36)",
+          "oklch(0.950 0.01510 258.36)"
+        ]
+      },
+      "pause": {
+        "role": "semantic",
+        "displayName": "Pausa",
+        "tonalRamp": [
+          "oklch(0.150 0.05330 87.37)",
+          "oklch(0.264 0.05330 87.37)",
+          "oklch(0.379 0.05330 87.37)",
+          "oklch(0.493 0.05330 87.37)",
+          "oklch(0.607 0.05330 87.37)",
+          "oklch(0.721 0.05330 87.37)",
+          "oklch(0.836 0.05330 87.37)",
+          "oklch(0.950 0.05330 87.37)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Encabezado",
+        "purpose": "Títulos de vistas; sin rol display."
+      },
+      "title": {
+        "displayName": "Título",
+        "purpose": "Secciones compactas."
+      },
+      "episode": {
+        "displayName": "Episodio",
+        "purpose": "Nombre del sonido observado."
+      },
+      "body": {
+        "displayName": "Cuerpo",
+        "purpose": "Base de lectura; campos a 16px."
+      },
+      "label": {
+        "displayName": "Etiqueta",
+        "purpose": "Formularios y resúmenes."
+      },
+      "metadata": {
+        "displayName": "Metadatos",
+        "purpose": "Contexto y ayudas secundarias."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "160ms ease-out",
+        "purpose": "Fondo de botones y giro de flechas; se elimina con movimiento reducido."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop",
+        "value": "700px"
+      }
+    ],
+    "focus": {
+      "value": "2px solid var(--forest)",
+      "offset": "3px"
+    },
+    "tonalRampNote": "Rampas OKLCH sintetizadas para explorar el color en el panel; no son nuevos tokens ni colores aplicados por la interfaz."
+  },
+  "components": [
+    {
+      "name": "Button primary",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción primary con foco y estado desactivado.",
+      "html": "<button class=\"ds-button-primary\">Salimos</button>",
+      "css": ".ds-button-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border:1px solid transparent;border-radius:8px;font:600 .875rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;cursor:pointer;transition:background 160ms ease-out;background:var(--forest,#216349);color:var(--white,#fff);}.ds-button-primary:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}.ds-button-primary:disabled{opacity:.5;cursor:not-allowed;}@media(hover:hover){.ds-button-primary:hover{background:#164c36;}}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition:none;}}"
+    },
+    {
+      "name": "Button secondary",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción secondary con foco y estado desactivado.",
+      "html": "<button class=\"ds-button-secondary\">Pausar</button>",
+      "css": ".ds-button-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border:1px solid transparent;border-radius:8px;font:600 .875rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;cursor:pointer;transition:background 160ms ease-out;background:var(--white,#fff);color:var(--ink,#202925);border-color:var(--line,#dfe4e1);}.ds-button-secondary:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}.ds-button-secondary:disabled{opacity:.5;cursor:not-allowed;}@media(hover:hover){.ds-button-secondary:hover{background:var(--tint,#e8f1ec);}}@media(prefers-reduced-motion:reduce){.ds-button-secondary{transition:none;}}"
+    },
+    {
+      "name": "Button danger",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Acción danger con foco y estado desactivado.",
+      "html": "<button class=\"ds-button-danger\">Borrar sesión</button>",
+      "css": ".ds-button-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border:1px solid transparent;border-radius:8px;font:600 .875rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;cursor:pointer;transition:background 160ms ease-out;background:transparent;color:var(--red,#ae352d);border-color:var(--red,#ae352d);}.ds-button-danger:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}.ds-button-danger:disabled{opacity:.5;cursor:not-allowed;}@media(hover:hover){.ds-button-danger:hover{background:#fff0ed;}}@media(prefers-reduced-motion:reduce){.ds-button-danger{transition:none;}}"
+    },
+    {
+      "name": "Text button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Acción secundaria junto a su contexto.",
+      "html": "<button class=\"ds-text\">Guardar nota</button>",
+      "css": ".ds-text{display:inline-flex;align-items:center;min-height:44px;padding:8px 0;border:0;background:none;color:var(--forest,#216349);font:550 .8125rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;}.ds-text:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}@media(hover:hover){.ds-text:hover{color:#113e2b;text-decoration:underline;}}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Etiqueta visible y campo con texto de 16px.",
+      "html": "<label class=\"ds-label\">Ubicación<input class=\"ds-input\" placeholder=\"Casa · junto a su cama\"></label>",
+      "css": ".ds-label{display:block;color:var(--ink,#202925);font:550 .8125rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}.ds-input{display:block;width:100%;margin-top:7px;padding:10px 12px;min-height:44px;border:1px solid #aebbb3;border-radius:8px;color:var(--ink,#202925);background:var(--white,#fff);font:1rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;caret-color:var(--forest,#216349);}.ds-input:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}"
+    },
+    {
+      "name": "Session panel",
+      "kind": "card",
+      "refersTo": "session-panel",
+      "description": "Superficie blanca que concentra el estado actual.",
+      "html": "<section class=\"ds-panel\"><h1><span></span>Sin detecciones</h1><p>Sesión activa <strong>42 min</strong></p></section>",
+      "css": ".ds-panel{padding:20px;border-radius:14px;background:var(--white,#fff);color:var(--ink,#202925);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}.ds-panel h1{display:flex;align-items:center;gap:9px;margin:0;font-size:1.25rem;font-weight:650;line-height:1.25;letter-spacing:-.025em;}.ds-panel h1 span{width:8px;height:8px;border-radius:50%;background:var(--forest,#216349);}.ds-panel p{display:flex;justify-content:space-between;margin:12px 0 0;font-size:.8125rem;color:var(--muted,#626b66);}.ds-panel strong{font-weight:600;color:var(--ink,#202925);font-variant-numeric:tabular-nums;}@media(min-width:700px){.ds-panel{padding:24px;}}"
+    },
+    {
+      "name": "Trial badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Etiqueta informativa, no control interactivo.",
+      "html": "<span class=\"ds-badge\">Prueba WAV</span>",
+      "css": ".ds-badge{font:550 .6875rem -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f3e7cf;color:#735419;padding:3px 6px;border-radius:4px;}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Tres destinos; muestra móvil sin fijarse al lienzo del panel.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Principal\"><a href=\"#bitacora\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z\"/></svg><span>Ahora</span></a><a href=\"#historial\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2\"/></svg><span>Historial</span></a><a href=\"#ajustes\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h6m4 0h6M4 17h10m4 0h2\"/><circle cx=\"12\" cy=\"7\" r=\"2\"/><circle cx=\"16\" cy=\"17\" r=\"2\"/></svg><span>Ajustes</span></a></nav>",
+      "css": ".ds-nav{display:flex;justify-content:center;padding:5px 12px;background:var(--white,#fff);border-top:1px solid var(--line,#dfe4e1);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}.ds-nav a{display:flex;flex:1;max-width:180px;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-height:52px;font-size:.6875rem;font-weight:550;color:var(--muted,#626b66);text-decoration:none;border-radius:8px;}.ds-nav a[aria-current=page]{color:var(--forest,#216349);font-weight:700;}.ds-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}.ds-nav a[aria-current=page] svg{stroke-width:2.2;}.ds-nav a:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}@media(hover:hover){.ds-nav a:hover{color:#113e2b;text-decoration:underline;}}"
+    },
+    {
+      "name": "Disclosure",
+      "kind": "custom",
+      "description": "Información secundaria que se abre en su contexto.",
+      "html": "<details class=\"ds-details\"><summary>Ver resumen</summary><p>Sin detecciones no significa calma. El detector no identifica a Nua.</p></details>",
+      "css": ".ds-details{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink,#202925);}.ds-details summary{min-height:44px;padding:12px 0;font-size:.8125rem;font-weight:550;list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;}.ds-details summary::-webkit-details-marker{display:none;}.ds-details summary::after{content:\"\";width:6px;height:6px;margin:0 3px 3px auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform 160ms ease-out;}.ds-details[open]>summary::after{transform:rotate(225deg);margin-bottom:-2px;}.ds-details p{font-size:.75rem;line-height:1.6;color:var(--muted,#626b66);}.ds-details summary:focus-visible{outline:2px solid var(--forest,#216349);outline-offset:3px}@media(hover:hover){.ds-details summary:hover{color:var(--forest,#216349);}}@media(prefers-reduced-motion:reduce){.ds-details summary::after{transition:none;}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Control de bolsillo",
+    "overview": "La prioridad confirmada es móvil: pocos elementos, poco texto y uso compacto del espacio. La interfaz permite consultar el estado actual y escuchar sonidos recientes; el historial y los ajustes tienen vistas propias. La dirección se construyó directamente en código a partir de ese pedido, sin comp raster ni aprobación de una propuesta visual separada.\n\nEl sistema construido usa un fondo gris frío, superficies blancas, tinta oscura y acento verde pino. La tipografía del sistema, los divisores finos y las filas de registros mantienen una jerarquía práctica. Las dimensiones y los colores documentan la implementación; no son preferencias confirmadas individualmente por el usuario. Fuente: `app/static/index.html`, `app/static/style.css` y `app/static/app.js`. Este documento no constituye un veredicto de revisión ni valida el detector de audio.",
+    "keyCharacteristics": [
+      "Estado y acción concentrados en una superficie blanca.",
+      "Tipografía del sistema y números tabulares para tiempos.",
+      "Filas compactas y controles secundarios desplegables.",
+      "Color acompañado por estados explícitos en español."
+    ],
+    "rules": [
+      {
+        "name": "The Estado explícito Rule",
+        "body": "El color siempre acompaña un nombre o una leyenda accesible; verde y ausencia de detecciones nunca significan calma.",
+        "section": "colors"
+      },
+      {
+        "name": "The Detalle a petición Rule",
+        "body": "La información secundaria se abre junto a su contexto; el estado actual, la acción y la escucha permanecen visibles.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do conservar los estados explícitos en español y acompañar el color con texto.",
+      "Do reutilizar superficies blancas, filas y divisores para mantener la densidad compacta.",
+      "Do distinguir pruebas, periodos sin información y pausas en la cobertura.",
+      "Do preservar foco, audio en reproducción y borradores durante las actualizaciones de datos."
+    ],
+    "donts": [
+      "Don't presentar ausencia de detecciones o color verde como prueba de calma.",
+      "Don't representar huecos sin información como silencio analizado.",
+      "Don't repetir el título y los metadatos de la sesión activa antes de los sonidos en Ahora.",
+      "Don't presentar esta documentación como aprobación independiente de todos los flujos o validación del detector de audio."
+    ]
+  }
+}

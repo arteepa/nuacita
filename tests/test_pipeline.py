@@ -1,0 +1,240 @@
+import io
+import json
+import time
+import wave
+from collections import namedtuple
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.audio import BLOCK_SECONDS, RATE, SAMPLES, Engine, Episodes
+from app.main import create_app, retention
+from app.notifications import Notifications
+from app.store import Store
+
+
+class TestOnlyDetector:
+    """A deterministic fixture, never wired into the shipped application."""
+    def predict(self, pcm):
+        loud=bool(np.any(np.frombuffer(pcm,dtype='<i2')))
+        return dict(bark=.9 if loud else 0,howl=0,whimper=0)
+
+
+def wav_bytes(seconds=3,rate=16000,channels=1,loud=True):
+    stream=io.BytesIO()
+    with wave.open(stream,'wb') as f:
+        f.setparams((channels,2,rate,0,'NONE','not compressed'))
+        f.writeframes((b'\xff\x0f' if loud else b'\0\0')*int(rate*channels*seconds))
+    return stream.getvalue()
+
+
+def wait_finished(client,sid):
+    for _ in range(100):
+        data=client.get('/api/sessions/'+sid).json()
+        if data['session']['end'] is not None:
+            return data
+        time.sleep(.03)
+    pytest.fail('La prueba WAV no terminó')
+
+
+@pytest.fixture
+def client(tmp_path):
+    app=create_app(tmp_path,detector=TestOnlyDetector())
+    with TestClient(app) as c:
+        yield c
+
+
+def test_coverage_does_not_double_count_overlap_and_gaps(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('wav','test',100)
+    store.cover(s['id'],100,102,'quiet')
+    store.cover(s['id'],101,103,'detected')
+    store.cover(s['id'],105,106,'quiet')
+    store.finish(s['id'],107)
+    result=store.summary(s['id'])
+    assert result['seconds']==dict(quiet=3,detected=1,unknown=3,paused=0)
+    assert result['total']==7
+
+
+def test_pause_and_recovery_are_not_silence(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('microphone','absence',100)
+    store.cover(s['id'],100,102,'quiet')
+    store.pause(s['id'],103)
+    store.resume(s['id'],108)
+    store.finish(s['id'],110)
+    assert store.summary(s['id'])['seconds']==dict(quiet=2,detected=0,unknown=3,paused=5)
+    s=store.create_session('microphone','absence',time.time()-10)
+    store.recover()
+    assert store.session(s['id'])['finish_reason']=='interrupted'
+    assert store.summary(s['id'])['seconds']['unknown']>=10
+    assert store.active() is None
+
+
+def test_episodes_clip_context_and_gap_separation(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('wav','test',100)
+    p=Episodes(store,s['id'],s['config'])
+    pcm=b'\x01\x00'*SAMPLES
+    for i in range(20):
+        p.process(100+i*BLOCK_SECONDS,pcm,dict(bark=.8 if i in (6,7,16) else 0,howl=0,whimper=0))
+    p.close_all()
+    store.finish(s['id'],100+20*BLOCK_SECONDS)
+    eps=store.episodes(s['id'])
+    assert len(eps)==2
+    assert sum(e['detected_seconds'] for e in eps)==pytest.approx(3*BLOCK_SECONDS)
+    assert store.summary(s['id'])['seconds']['detected']==pytest.approx(3*BLOCK_SECONDS)
+    assert all(e['clips'] for e in eps)
+    assert sum(c['seconds'] for e in eps for c in e['clips'])>3*BLOCK_SECONDS
+
+
+def test_long_episode_splits_bounded_files(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('wav','test',100)
+    p=Episodes(store,s['id'],s['config'])
+    pcm=b'\0\0'*SAMPLES
+    for i in range(140):
+        p.process(100+i*BLOCK_SECONDS,pcm,dict(bark=.9,howl=0,whimper=0))
+    p.close_all()
+    ep=store.episodes(s['id'])[0]
+    assert len(ep['clips'])==3
+    assert max(c['seconds'] for c in ep['clips'])<=61
+    assert len(p.ring)==0
+
+
+def test_capture_gap_splits_episode_and_does_not_join_audio(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('wav','test',100)
+    p=Episodes(store,s['id'],s['config'])
+    pcm=b'\0\0'*SAMPLES
+    p.process(100,pcm,dict(bark=.9,howl=0,whimper=0))
+    p.process(110,pcm,dict(bark=.9,howl=0,whimper=0))
+    p.close_all()
+    store.finish(s['id'],110+BLOCK_SECONDS)
+    assert len(store.episodes(s['id']))==2
+    assert store.summary(s['id'])['seconds']['unknown']==pytest.approx(10-BLOCK_SECONDS)
+
+
+def test_disk_full_retains_event_with_explicit_clip_error(tmp_path,monkeypatch):
+    import app.audio as audio
+    monkeypatch.setattr(audio.shutil,'disk_usage',lambda _:namedtuple('Usage','total used free')(1000,999,1))
+    store=Store(tmp_path);s=store.create_session('wav','test',100)
+    p=Episodes(store,s['id'],s['config'])
+    p.process(100,b'\0\0'*SAMPLES,dict(bark=.9,howl=0,whimper=0));p.close_all()
+    ep=store.episodes(s['id'])[0]
+    assert 'espacio' in ep['clip_error']
+    assert ep['clips']==[]
+    assert ep['detected_seconds']==pytest.approx(BLOCK_SECONDS)
+
+
+def test_wav_import_resampling_review_export_and_delete(client):
+    response=client.post('/api/test/wav',content=wav_bytes(3,44100,2),headers={'content-type':'audio/wav'})
+    assert response.status_code==201,response.text
+    sid=response.json()['id']
+    data=wait_finished(client,sid)
+    assert data['session']['source']=='wav'
+    assert data['summary']['total']==pytest.approx(3)
+    assert data['summary']['seconds']['detected']==pytest.approx(3)
+    ep=data['episodes'][0]
+    cid=ep['clips'][0]['id']
+    audio=client.get('/api/clips/'+cid)
+    assert audio.status_code==200
+    with wave.open(io.BytesIO(audio.content)) as wav:
+        assert wav.getframerate()==RATE
+        assert wav.getnchannels()==1
+    assert client.put('/api/episodes/'+ep['id']+'/review',json=dict(review='nua',note='<script>safe</script>',pinned=True)).status_code==200
+    assert client.put('/api/sessions/'+sid+'/notes',json={'notes':'Prueba'}).status_code==200
+    exported=client.get('/api/sessions/'+sid+'/export').json()
+    assert exported['episodes'][0]['review']=='nua'
+    assert exported['session']['notes']=='Prueba'
+    assert client.delete('/api/sessions/'+sid).status_code==200
+    assert client.get('/api/clips/'+cid).status_code==404
+
+
+def test_synthetic_silence_is_test_not_real_absence(client):
+    r=client.post('/api/test/synthetic')
+    data=wait_finished(client,r.json()['id'])
+    assert data['session']['source']=='wav'
+    assert data['summary']['episodes']==0
+    assert data['summary']['seconds']['quiet']==pytest.approx(10)
+
+
+def test_missing_mic_pause_resume_and_stale_state(client,monkeypatch):
+    monkeypatch.setattr('app.audio.devices',lambda:[])
+    r=client.post('/api/sessions',json={})
+    assert r.status_code==201
+    sid=r.json()['id']
+    assert client.post('/api/sessions',json={}).status_code==409
+    time.sleep(.05)
+    assert client.get('/api/status').json()['state']=='unknown'
+    assert client.post('/api/session/pause').status_code==200
+    assert client.get('/api/status').json()['state']=='paused'
+    assert client.post('/api/session/resume').status_code==200
+    assert client.post('/api/session/finish').status_code==200
+    result=client.get('/api/sessions/'+sid).json()['summary']
+    assert result['seconds']['quiet']==0
+
+
+def test_invalid_upload_and_csrf_rejected(client):
+    assert client.post('/api/test/wav',content=b'not wav').status_code==422
+    assert client.post('/api/sessions',json={},headers={'Origin':'https://evil.example'}).status_code==403
+    assert client.get('/',headers={'host':'evil.example'}).status_code==400
+    assert client.get('/').status_code==200
+
+
+def test_setting_change_requires_revalidation(client):
+    settings=client.get('/api/settings').json()
+    settings['calibrated']=True
+    assert client.put('/api/settings',json=settings).json()['calibrated'] is True
+    settings['location']='Otra casa'
+    assert client.put('/api/settings',json=settings).json()['calibrated'] is False
+    settings['release_threshold']=.9
+    assert client.put('/api/settings',json=settings).status_code==422
+
+
+def test_stale_notifications_expire_without_sending(tmp_path,monkeypatch):
+    store=Store(tmp_path);s=store.create_session('microphone','absence',100)
+    p=Episodes(store,s['id'],s['config']);p.process(100,b'\0\0'*SAMPLES,dict(bark=.9,howl=0,whimper=0));p.close_all()
+    eid=store.episodes(s['id'])[0]['id']
+    n=Notifications(store);n.token=n.user='test'
+    cfg=store.config()|dict(calibrated=True,notifications=True)
+    n.enqueue(eid,'bark',time.time()-100,'training',cfg)
+    calls=[];monkeypatch.setattr(n,'send',lambda msg:calls.append(msg))
+    n.run_once()
+    assert calls==[]
+    assert store.one('SELECT state FROM notifications')['state']=='expired'
+
+
+def test_retention_keeps_pinned_clips(tmp_path):
+    store=Store(tmp_path);s=store.create_session('wav','test',100)
+    p=Episodes(store,s['id'],s['config']);p.process(100,b'\0\0'*SAMPLES,dict(bark=.9,howl=0,whimper=0));p.close_all()
+    with store.tx() as db:
+        db.execute('UPDATE clips SET created=1')
+        db.execute('UPDATE episodes SET pinned=1')
+    retention(store)
+    assert store.one('SELECT available FROM clips')['available']==1
+    with store.tx() as db:db.execute('UPDATE episodes SET pinned=0')
+    retention(store)
+    assert store.one('SELECT available FROM clips')['available']==0
+
+
+def test_calibration_sample_does_not_count_as_detection(tmp_path):
+    store=Store(tmp_path);s=store.create_session('microphone','calibration',100)
+    with store.tx() as db:
+        db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',('sample',s['id'],100,120,'sample',0,0,'test'))
+    store.cover(s['id'],100,120,'quiet');store.finish(s['id'],120)
+    assert store.summary(s['id'])['episodes']==0
+    assert store.summary(s['id'])['first_detection'] is None
+
+
+def test_unix_timestamp_precision_does_not_create_false_gaps(tmp_path):
+    store=Store(tmp_path);at=1789352480.123
+    s=store.create_session('wav','test',at)
+    p=Episodes(store,s['id'],s['config'])
+    for i in range(8):
+        p.process(at+i*BLOCK_SECONDS,b'\0\0'*SAMPLES,dict(bark=.9 if i==6 else 0,howl=0,whimper=0))
+    p.close_all();store.finish(s['id'],at+8*BLOCK_SECONDS)
+    summary=store.summary(s['id'])
+    assert summary['seconds']['unknown']==0
+    assert summary['gaps_before_first'] is False
