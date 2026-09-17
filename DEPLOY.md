@@ -1,6 +1,6 @@
 # Despliegue de nuacita
 
-Versión de aplicación: 0.2.0. Fecha: 2026-09-15 UTC.
+Versión de aplicación: 0.2.0. Fecha: 2026-09-17 UTC.
 
 ## Destino y acceso
 
@@ -59,4 +59,6 @@ Al reiniciar una aplicación, la sesión se cierra y los huecos sin análisis pe
 
 ## Validación
 
-Ver `docs/TESTING.md` para resultados y limitaciones. El iTalk-02 ya pasó calibración audible, reconexión USB, captura continua de 31 minutos, reinicio del contenedor y reinicio completo de la Raspberry. La recepción Web Push de prueba en un iPhone real está confirmada; siguen pendientes la sensibilidad y los avisos automáticos con vocalizaciones reales.
+El 2026-09-17 se reconstruyó la imagen ARM64 y se recreó el servicio. Compose quedó válido, el contenedor saludable, el modelo listo y la versión 0.2.0 accesible tanto por localhost como por HTTPS privado. Persistieron la base, los clips, la clave VAPID y la suscripción activa; se creó una copia SQLite previa y se conservó la imagen anterior como `nuacita:previous`. Un clip existente respondió con HTTP Range tanto en recorte como en original. No se reinició el host ni se envió un aviso de prueba durante este despliegue.
+
+Ver `docs/TESTING.md` para resultados y limitaciones. El iTalk-02 ya pasó calibración audible, reconexión USB, captura continua de 31 minutos, reinicio del contenedor y reinicio completo de la Raspberry. La recepción Web Push de prueba en un iPhone real está confirmada; siguen pendientes la sensibilidad, la escucha del recorte con vocalizaciones reales y los avisos automáticos.
