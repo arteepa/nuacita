@@ -51,6 +51,18 @@ class Store:
           id TEXT PRIMARY KEY, episode_id TEXT UNIQUE REFERENCES episodes(id) ON DELETE CASCADE,
           state TEXT NOT NULL, attempts INTEGER DEFAULT 0, created REAL NOT NULL,
           expires REAL NOT NULL, next_try REAL NOT NULL, error TEXT DEFAULT '', sent REAL);
+        CREATE TABLE IF NOT EXISTS push_subscriptions(
+          id TEXT PRIMARY KEY, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL, device TEXT NOT NULL, created REAL NOT NULL,
+          last_seen REAL NOT NULL, disabled INTEGER DEFAULT 0, error TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS notification_deliveries(
+          notification_id TEXT REFERENCES notifications(id) ON DELETE CASCADE,
+          subscription_id TEXT REFERENCES push_subscriptions(id) ON DELETE CASCADE,
+          state TEXT NOT NULL, attempts INTEGER DEFAULT 0, next_try REAL NOT NULL,
+          error TEXT DEFAULT '', sent REAL,
+          PRIMARY KEY(notification_id,subscription_id));
+        CREATE INDEX IF NOT EXISTS notification_deliveries_pending
+          ON notification_deliveries(state,next_try);
         CREATE TABLE IF NOT EXISTS quality(
           id INTEGER PRIMARY KEY, session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
           at REAL NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL);

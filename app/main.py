@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import binascii
 import json
 import logging
 import os
@@ -8,7 +10,7 @@ import threading
 import time
 import uuid
 import wave
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -21,12 +23,13 @@ from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from .audio import Engine, RATE, devices
+from .clips import CLIP_LOCK, clip_paths, playback_path
 from .notifications import Notifications
 from .store import Store
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(name)s %(message)s')
 ROOT=Path(__file__).resolve().parent
-VERSION='0.1.0'
+VERSION='0.2.0'
 
 
 class SessionInput(BaseModel):
@@ -71,19 +74,54 @@ class NotesInput(BaseModel):
     notes: str=Field(max_length=4000)
 
 
+class PushKeysInput(BaseModel):
+    p256dh: str=Field(min_length=80,max_length=100,pattern=r'^[A-Za-z0-9_-]+={0,2}$')
+    auth: str=Field(min_length=20,max_length=32,pattern=r'^[A-Za-z0-9_-]+={0,2}$')
+
+
+class PushSubscriptionInput(BaseModel):
+    endpoint: str=Field(min_length=40,max_length=4096)
+    keys: PushKeysInput
+
+    @model_validator(mode='after')
+    def check_endpoint(self):
+        parsed=urlparse(self.endpoint)
+        if parsed.scheme!='https' or parsed.hostname!='web.push.apple.com' or parsed.username or parsed.password:
+            raise ValueError('La suscripción no corresponde al servicio Web Push de Apple.')
+        try:
+            public=base64.urlsafe_b64decode(self.keys.p256dh+'='*((4-len(self.keys.p256dh)%4)%4))
+            auth=base64.urlsafe_b64decode(self.keys.auth+'='*((4-len(self.keys.auth)%4)%4))
+        except (binascii.Error,ValueError):
+            raise ValueError('Las claves de la suscripción Web Push no son válidas.')
+        if len(public)!=65 or public[0]!=4 or len(auth)!=16:
+            raise ValueError('Las claves de la suscripción Web Push no tienen el formato esperado.')
+        return self
+
+
+class PushEndpointInput(BaseModel):
+    endpoint: str=Field(min_length=40,max_length=4096)
+
+
 def retention(store):
+    with CLIP_LOCK:
+        _retention(store)
+
+
+def _retention(store):
     cfg=store.config()
     rows=store.rows('SELECT c.*,e.pinned FROM clips c JOIN episodes e ON e.id=c.episode_id WHERE c.available=1 ORDER BY c.created')
-    sizes={r['id']:(store.root/'clips'/r['filename']).stat().st_size if (store.root/'clips'/r['filename']).exists() else 0 for r in rows}
+    sizes={r['id']:sum(p.stat().st_size for p in clip_paths(store.root/'clips'/r['filename']) if p.exists()) for r in rows}
     total=sum(sizes.values())
     for r in rows:
         if not r['pinned'] and (r['created']<time.time()-cfg['retention_days']*86400 or total>cfg['max_clip_mb']*1024**2):
-            (store.root/'clips'/r['filename']).unlink(missing_ok=True)
+            for path in clip_paths(store.root/'clips'/r['filename']):
+                path.unlink(missing_ok=True)
             total-=sizes[r['id']]
             with store.tx() as db:
                 db.execute('UPDATE clips SET available=0 WHERE id=?',(r['id'],))
     # A crash between rename and transaction can leave an orphan. Remove only old unreferenced files.
-    known={r['filename'] for r in store.rows('SELECT filename FROM clips')}
+    known={p.name for r in store.rows('SELECT filename FROM clips WHERE available=1')
+           for p in clip_paths(store.root/'clips'/r['filename'])}
     for path in (store.root/'clips').glob('*.wav'):
         if path.name not in known and path.stat().st_mtime<time.time()-3600:
             path.unlink(missing_ok=True)
@@ -121,6 +159,7 @@ def create_app(data_dir=None,detector=None):
     app=FastAPI(title='Nua',version=VERSION,lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     app.state.store=store
     app.state.engine=engine
+    app.state.notifications=notifications
 
     @app.middleware('http')
     async def security(request,call_next):
@@ -172,7 +211,7 @@ def create_app(data_dir=None,detector=None):
         return engine.status() | dict(devices=devices(),disk_free_mb=round(disk.free/1024**2),
             disk_total_mb=round(disk.total/1024**2),temperature_c=float(temp.read_text())/1000 if temp.exists() else None,
             clip_mb=round(sum(p.stat().st_size for p in (store.root/'clips').glob('*') if p.is_file())/1024**2,2),
-            access='Acceso privado mediante túnel SSH. La recepción en iPhone aún requiere configuración y prueba.')
+            access='Acceso privado mediante Tailscale. Web Push requiere abrir Nua por HTTPS y añadirla a la pantalla de inicio.')
 
     @app.get('/api/settings')
     def get_settings():
@@ -184,7 +223,7 @@ def create_app(data_dir=None,detector=None):
             if engine.current:
                 raise ValueError('Termina la sesión para cambiar los ajustes.')
             if body.notifications and not notifications.configured:
-                raise ValueError('Configura las credenciales de Pushover en el servidor antes de activar avisos.')
+                raise ValueError('Activa los avisos en al menos un iPhone antes de habilitar las alertas automáticas.')
             values=body.model_dump()
             old=store.config()
             if any(old[k]!=values[k] for k in ['device','location','threshold','release_threshold','whimpers']):
@@ -233,7 +272,7 @@ def create_app(data_dir=None,detector=None):
 
     @app.delete('/api/sessions/{sid}')
     def delete_session(sid:str):
-        with engine.lock:
+        with engine.lock, CLIP_LOCK:
             s=require_session(sid)
             if not s['end']:
                 raise ValueError('Termina la sesión antes de borrarla.')
@@ -241,7 +280,8 @@ def create_app(data_dir=None,detector=None):
             with store.tx() as db:
                 db.execute('DELETE FROM sessions WHERE id=?',(sid,))
             for c in clips:
-                (store.root/'clips'/c['filename']).unlink(missing_ok=True)
+                for path in clip_paths(store.root/'clips'/c['filename']):
+                    path.unlink(missing_ok=True)
         return dict(ok=True)
 
     @app.get('/api/sessions/{sid}/export')
@@ -259,11 +299,14 @@ def create_app(data_dir=None,detector=None):
         return dict(ok=True)
 
     @app.get('/api/clips/{cid}')
-    def clip(cid:str):
-        row=store.one('SELECT * FROM clips WHERE id=? AND available=1',(cid,))
-        if not row or not (store.root/'clips'/row['filename']).exists():
-            raise HTTPException(404,'El clip ya no está disponible; pudo vencer su retención.')
-        return FileResponse(store.root/'clips'/row['filename'],media_type='audio/wav',filename=row['filename'],content_disposition_type='inline')
+    def clip(cid:str,context:bool=False):
+        with CLIP_LOCK:
+            row=store.one('SELECT c.*,e.label FROM clips c JOIN episodes e ON e.id=c.episode_id WHERE c.id=? AND c.available=1',(cid,))
+            if not row or not (store.root/'clips'/row['filename']).exists():
+                raise HTTPException(404,'El clip ya no está disponible; pudo vencer su retención.')
+            original=store.root/'clips'/row['filename']
+            path=original if context or row['label']=='sample' else playback_path(original)
+            return FileResponse(path,media_type='audio/wav',filename=path.name,content_disposition_type='inline')
 
     @app.post('/api/test/synthetic',status_code=201)
     def synthetic():
@@ -329,15 +372,36 @@ def create_app(data_dir=None,detector=None):
                 converted.unlink(missing_ok=True)
             uploads.release()
 
+    @app.get('/api/push/status')
+    def push_status():
+        return notifications.status()
+
+    @app.post('/api/push/subscriptions',status_code=201)
+    def push_subscribe(body:PushSubscriptionInput,request:Request):
+        return notifications.subscribe(body.endpoint,body.keys.p256dh,body.keys.auth,request.headers.get('user-agent','iPhone'))
+
+    @app.delete('/api/push/subscriptions')
+    def push_unsubscribe(body:PushEndpointInput):
+        return notifications.unsubscribe(body.endpoint)
+
     @app.post('/api/notifications/test')
     def notification_test():
         try:
-            notifications.send('Prueba de Nua. Este aviso no corresponde a una vocalización detectada.')
+            accepted=notifications.send_test()
         except ValueError:
             raise
         except Exception:
-            raise HTTPException(503,'No se confirmó el envío. Comprueba la configuración del proveedor y la conexión.')
-        return dict(ok=True,message='Pushover aceptó el aviso. Comprueba su recepción en el iPhone.')
+            raise HTTPException(503,'No se confirmó el envío. Comprueba la conexión y vuelve a activar los avisos en el iPhone.')
+        noun='dispositivo' if accepted==1 else 'dispositivos'
+        return dict(ok=True,message=f'Prueba enviada a {accepted} {noun}. Comprueba su recepción con la pantalla bloqueada.')
+
+    @app.get('/service-worker.js',include_in_schema=False)
+    def service_worker():
+        return FileResponse(
+            ROOT/'static'/'service-worker.js',
+            media_type='application/javascript',
+            headers={'Service-Worker-Allowed':'/'},
+        )
 
     @app.get('/')
     def index():

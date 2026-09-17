@@ -26,21 +26,28 @@ MODEL_SHA = '4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf'
 MODEL_VERSION = 'yamnet-mediapipe-float32-v1:' + MODEL_SHA[:12]
 
 
-def devices():
+def devices(device_root=None, sys_root=None):
     """ALSA card identifier, not the enumeration index, is the persisted selector."""
     result = []
-    root = Path('/proc/asound')
-    if not (root / 'pcm').exists():
-        return result
-    for line in (root / 'pcm').read_text().splitlines():
-        m = re.match(r'(\d+)-(\d+): (.+)', line)
-        if not m or not re.search(r'capture\s+[1-9]', line):
+    device_root = Path('/dev/snd') if device_root is None else Path(device_root)
+    sys_root = Path('/sys/class/sound') if sys_root is None else Path(sys_root)
+    for node in sorted(device_root.glob('pcmC*D*c')):
+        match = re.fullmatch(r'pcmC(\d+)D(\d+)c', node.name)
+        if not match:
             continue
-        card, dev, description = m.groups()
-        ident = root / f'card{int(card)}' / 'id'
-        if ident.exists():
-            name = ident.read_text().strip()
-            result.append(dict(id=f'plughw:CARD={name},DEV={int(dev)}', name=description.split(' : ')[0], card=name))
+        card, dev = (int(value) for value in match.groups())
+        card_root = sys_root / f'card{card}'
+        try:
+            ident = (card_root / 'id').read_text().strip()
+        except OSError:
+            continue
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', ident):
+            continue
+        try:
+            product = (card_root / 'device' / '..' / 'product').read_text().strip()
+        except OSError:
+            product = ''
+        result.append(dict(id=f'plughw:CARD={ident},DEV={dev}', name=product or ident, card=ident))
     return result
 
 

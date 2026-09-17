@@ -2,13 +2,14 @@ import io
 import json
 import time
 import wave
+import base64
 from collections import namedtuple
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.audio import BLOCK_SECONDS, RATE, SAMPLES, Engine, Episodes
+from app.audio import BLOCK_SECONDS, RATE, SAMPLES, Engine, Episodes, devices
 from app.main import create_app, retention
 from app.notifications import Notifications
 from app.store import Store
@@ -36,6 +37,18 @@ def wait_finished(client,sid):
             return data
         time.sleep(.03)
     pytest.fail('La prueba WAV no terminó')
+
+
+def test_devices_use_container_visible_sound_paths(tmp_path):
+    device_root=tmp_path/'dev'/'snd';device_root.mkdir(parents=True)
+    (device_root/'pcmC2D0p').touch()
+    (device_root/'pcmC3D0c').touch()
+    sys_root=tmp_path/'sys'/'class'/'sound';card=sys_root/'card3';card.mkdir(parents=True)
+    (card/'id').write_text('iTalk02\n')
+    usb=tmp_path/'sys'/'devices'/'usb1'/'1-1';interface=usb/'1-1:1.0';interface.mkdir(parents=True)
+    (usb/'product').write_text('iTalk-02\n')
+    (card/'device').symlink_to(interface,target_is_directory=True)
+    assert devices(device_root,sys_root)==[dict(id='plughw:CARD=iTalk02,DEV=0',name='iTalk-02',card='iTalk02')]
 
 
 @pytest.fixture
@@ -197,13 +210,60 @@ def test_stale_notifications_expire_without_sending(tmp_path,monkeypatch):
     store=Store(tmp_path);s=store.create_session('microphone','absence',100)
     p=Episodes(store,s['id'],s['config']);p.process(100,b'\0\0'*SAMPLES,dict(bark=.9,howl=0,whimper=0));p.close_all()
     eid=store.episodes(s['id'])[0]['id']
-    n=Notifications(store);n.token=n.user='test'
+    n=Notifications(store)
+    n.subscribe('https://web.push.apple.com/'+('A'*48),'B'*87,'C'*22)
     cfg=store.config()|dict(calibrated=True,notifications=True)
     n.enqueue(eid,'bark',time.time()-100,'training',cfg)
-    calls=[];monkeypatch.setattr(n,'send',lambda msg:calls.append(msg))
+    calls=[];monkeypatch.setattr(n,'_deliver',lambda subscription,payload,ttl:calls.append(payload))
     n.run_once()
     assert calls==[]
     assert store.one('SELECT state FROM notifications')['state']=='expired'
+
+
+def test_webpush_subscription_delivery_and_deep_link(tmp_path,monkeypatch):
+    store=Store(tmp_path)
+    n=Notifications(store)
+    endpoint='https://web.push.apple.com/'+('A'*48)
+    n.subscribe(endpoint,'B'*87,'C'*22,'iPhone de prueba')
+    assert n.configured is True
+    assert len(base64.urlsafe_b64decode(n.public_key+'=='))==65
+    s=store.create_session('microphone','training',time.time())
+    with store.tx() as db:
+        db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
+                   ('episode',s['id'],time.time(),time.time()+1,'howl',.8,1,'test'))
+    store.set_config({'calibrated':True,'notifications':True})
+    n.enqueue('episode','howl',time.time(),'training',store.config())
+    sent=[]
+    monkeypatch.setattr(n,'_deliver',lambda subscription,payload,ttl:sent.append((subscription,payload,ttl)))
+    n.run_once()
+    assert len(sent)==1
+    assert sent[0][0]['endpoint']==endpoint
+    assert sent[0][1]['title']=='Posible aullido'
+    assert f"session={s['id']}&episode=episode" in sent[0][1]['url']
+    assert sent[0][2]>0
+    assert store.one('SELECT state FROM notifications')['state']=='accepted'
+
+
+def test_webpush_api_registration_and_pwa_assets(client):
+    status=client.get('/api/push/status').json()
+    assert status['available'] is True
+    assert status['configured'] is False
+    assert len(base64.urlsafe_b64decode(status['public_key']+'=='))==65
+    encode=lambda value:base64.urlsafe_b64encode(value).rstrip(b'=').decode()
+    subscription={'endpoint':'https://web.push.apple.com/'+('D'*48),'keys':{'p256dh':encode(b'\x04'+b'\x01'*64),'auth':encode(b'\x02'*16)}}
+    response=client.post('/api/push/subscriptions',json=subscription)
+    assert response.status_code==201,response.text
+    assert response.json()['subscriptions']==1
+    settings=client.get('/api/settings').json()
+    settings['calibrated']=True;settings['notifications']=True
+    assert client.put('/api/settings',json=settings).status_code==200
+    assert client.post('/api/push/subscriptions',json=subscription|{'endpoint':'https://example.com/push'}).status_code==422
+    worker=client.get('/service-worker.js')
+    assert worker.status_code==200
+    assert worker.headers['service-worker-allowed']=='/'
+    assert 'notificationclick' in worker.text
+    assert client.get('/static/manifest.webmanifest').status_code==200
+    assert client.request('DELETE','/api/push/subscriptions',json={'endpoint':subscription['endpoint']}).json()['subscriptions']==0
 
 
 def test_retention_keeps_pinned_clips(tmp_path):

@@ -2,9 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6f7f8"><meta name="apple-mobile-web-app-title" content="Nua">
+  <meta name="theme-color" content="#0f1713"><meta name="apple-mobile-web-app-title" content="Nua"><meta name="apple-mobile-web-app-capable" content="yes">
   <title>Nua · Bitácora de audio</title>
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
 </head>
 <body>
@@ -12,10 +13,10 @@
 <!-- THESIS: Una app de bolsillo: estado, una acción y sonidos. Dirección fijada por el pedido de mínima cantidad de elementos.
 OWN-WORLD: Blanco frío, tinta grafito, acento verde pino; tipografía de sistema y filas compactas.
 STORY: Ver la captura, iniciar o terminar una ausencia y escuchar; el historial y la configuración tienen su propio lugar.
-FIRST VIEWPORT: Cabecera de 64 px, estado y acción en un bloque breve, últimos episodios debajo, tres destinos al pie en móvil.
+FIRST VIEWPORT: Cabecera de 64 px con estado discreto, acción en un bloque breve, últimos episodios debajo, tres destinos al pie en móvil.
 FORM: Control móvil de una columna, código directo; brief del usuario, sin comp raster.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
-<header class="header"><a class="brand" href="#bitacora" aria-label="Nua, inicio">nua<span>.</span></a><span id="connection" class="connection" role="status">Conectando</span></header>
+<header class="header"><a class="brand" href="#bitacora" aria-label="Nua, inicio">nua<span>.</span></a><div id="app-status" class="app-status"><span id="state-dot" class="state-dot" aria-hidden="true"></span><h1 id="state-title">Conectando</h1></div><span id="connection-announcement" class="sr-only" role="status"></span></header>
 <nav class="nav" aria-label="Principal">
 <a href="#bitacora" data-view="bitacora" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>Ahora</span></a>
 <a href="#historial" data-view="historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2"/></svg><span>Historial</span></a>
@@ -24,14 +25,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <div id="message" role="status" hidden></div>
 <section id="view-bitacora" class="view">
 <section class="session-panel" aria-labelledby="state-title">
-<div class="status-heading"><span id="state-dot" class="state-dot" aria-hidden="true"></span><h1 id="state-title">Conectando…</h1><span id="source-badge" class="badge" hidden>Prueba WAV</span></div>
-<p id="state-reason" class="state-reason">Consultando la captura.</p>
-<div class="session-clock"><span id="operation">Sin sesión</span><span id="elapsed" class="elapsed"></span></div>
+<div id="session-context" class="session-context"><p id="state-reason" class="state-reason">Consultando la captura.</p><div class="session-clock"><span class="session-operation"><span id="operation">Sin sesión</span><span id="source-badge" class="badge" hidden>Prueba WAV</span></span><span id="elapsed" class="elapsed"></span></div></div>
 <div class="session-actions"><div id="start-controls"><label for="mode" class="sr-only">Tipo de salida</label><select id="mode"><option value="absence">Ausencia</option><option value="training">Entrenamiento</option></select><button id="start" class="button primary" disabled>Salimos</button></div><div id="active-controls" hidden><button id="pause" class="button secondary">Pausar</button><button id="finish" class="button primary">Regresamos</button></div></div>
 <details class="capture-info"><summary>Detalles de captura</summary><p id="last-update" class="hint"></p><p id="notification-state" class="hint">Avisos desactivados</p></details>
 </section>
-<a id="setup-note" class="setup-note" href="#probar" hidden><span>Conecta y prueba el micrófono</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
-
 <div id="home-detail"><section id="session-detail" class="detail" aria-label="Detalle de sesión"><div class="empty"><h2>Aún no hay salidas</h2><p>Usa «Salimos» para empezar a registrar sonidos.</p></div></section></div>
 </section>
 <section id="view-historial" class="view" hidden>
@@ -51,12 +48,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       <details class="setting-group" open><summary>Captura y contexto</summary><fieldset><legend class="sr-only">Captura y contexto</legend><div class="form-grid"><label>Micrófono<select id="device" name="device"><option value="auto">Automático</option></select></label><label>Ubicación<input name="location" maxlength="120" placeholder="Casa · junto a su cama"></label><label>Zona horaria<input name="timezone" placeholder="America/Hermosillo" required></label></div><p class="hint">Si cambias el micrófono, su ubicación o la sensibilidad, habrá que volver a validar el detector.</p></fieldset></details>
       <details class="setting-group"><summary>Detección</summary><fieldset><legend class="sr-only">Detección</legend><p>Son valores iniciales, todavía sin calibrar para Nua. Los puntajes no representan un porcentaje de ansiedad.</p><div class="form-grid"><label>Umbral para iniciar<input name="threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Umbral para continuar<input name="release_threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Pausa entre episodios (s)<input name="gap_seconds" type="number" min="1" max="10" step="0.5" required></label></div><label class="check"><input type="checkbox" name="whimpers"><span>Incluir quejidos caninos <small>Experimental; puede omitir sonidos suaves o confundirlos.</small></span></label></fieldset></details>
       <details class="setting-group"><summary>Clips y privacidad</summary><fieldset><legend class="sr-only">Clips y privacidad</legend><div class="form-grid"><label>Conservar clips (días)<input name="retention_days" type="number" min="1" max="90" required></label><label>Límite de clips (MB)<input name="max_clip_mb" type="number" min="32" max="4096" required></label></div><p class="hint">Los clips marcados «Conservar» no se borran automáticamente. El historial se conserva hasta que elimines la sesión. No hay respaldo externo configurado.</p></fieldset></details>
-      <details class="setting-group"><summary>Avisos al iPhone</summary><fieldset><legend class="sr-only">Avisos al iPhone</legend><p id="push-status">Comprobando configuración…</p><label class="check"><input type="checkbox" name="calibrated"><span>Ya revisé grabaciones y validé este detector en esta ubicación.</span></label><label class="check"><input type="checkbox" name="notifications"><span>Activar notificaciones de posibles vocalizaciones.</span></label><button id="test-push" class="text-button" type="button">Enviar aviso de prueba</button><p class="hint">Se envía texto, nunca audio. Los avisos caducan al minuto. Sin internet, la captura continúa; este servidor no puede avisarte de su propia desconexión.</p></fieldset></details>
+      <details class="setting-group"><summary>Avisos al iPhone</summary><fieldset><legend class="sr-only">Avisos al iPhone</legend><p id="push-status" role="status">Comprobando este dispositivo…</p><div class="push-actions"><button id="enable-push" class="button secondary" type="button" hidden>Activar en este iPhone</button><button id="disable-push" class="text-button danger-text" type="button" hidden>Desactivar en este iPhone</button><button id="test-push" class="text-button" type="button" hidden>Enviar aviso de prueba</button></div><p id="push-help" class="hint"></p><label class="check"><input type="checkbox" name="calibrated"><span>Ya revisé grabaciones y validé este detector en esta ubicación.</span></label><label class="check"><input type="checkbox" name="notifications"><span>Enviar avisos automáticos de posibles vocalizaciones.</span></label><p class="hint">Sólo se envía texto cifrado para este dispositivo, nunca audio. Los avisos caducan al minuto. Sin internet, la captura continúa; la Raspberry no puede avisar de su propia desconexión.</p></fieldset></details>
       <button type="submit" class="button primary" id="save-settings">Guardar ajustes</button><span id="settings-result" role="status"></span>
     </form>
   </section>
 </main>
-<footer><details><summary>Acerca de Nua <span id="version">v0.1.0</span></summary><p>Audio local. No detectar vocalizaciones no demuestra calma. El detector no identifica a Nua frente a otros perros.</p></details></footer>
 <dialog id="delete-dialog"><form method="dialog"><h2>¿Borrar esta sesión?</h2><p>Se eliminarán su historial, revisiones y todos sus clips, incluidos los que marcaste para conservar.</p><div class="dialog-actions"><button class="button secondary" value="cancel">Conservar sesión</button><button class="button danger" value="delete">Borrar sesión</button></div></form></dialog>
 </body>
 </html>

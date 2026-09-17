@@ -1,0 +1,24 @@
+{
+  "name": "Nua · Bitácora de audio",
+  "short_name": "Nua",
+  "description": "Registro privado de vocalizaciones durante ausencias.",
+  "id": "/",
+  "start_url": "/#bitacora",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1713",
+  "theme_color": "#0f1713",
+  "icons": [
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
