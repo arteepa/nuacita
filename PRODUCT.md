@@ -9,13 +9,13 @@ Pablo y su esposa, desde iPhone, durante ausencias de casa.
 ## Product Purpose
 Registrar vocalizaciones, escuchar clips y revisar ausencias con evidencia observable.
 ## Operating Context
-Raspberry Pi 4 de 8 GB, Raspberry Pi OS Lite, micrófono USB pendiente, SSH por Tailscale. La cámara Wyze se consulta manualmente.
+Raspberry Pi 4 de 8 GB, Raspberry Pi OS Lite, micrófono USB iTalk-02 conectado, SSH por Tailscale. La cámara Wyze se consulta manualmente.
 ## Capabilities and Constraints
-Sesiones manuales, pausa, eventos, correcciones, resumen determinista, archivos WAV de prueba y diagnóstico del micrófono. Procesamiento local. Sin video ni inferencia clínica. Notificaciones desactivadas hasta calibrar.
+Sesiones manuales, pausa, eventos, correcciones, resumen determinista, archivos WAV de prueba y diagnóstico del micrófono. Procesamiento local. Web Push opcional por iPhone instalado, con suscripción independiente por dispositivo; los avisos automáticos permanecen desactivados hasta calibrar. Sin video ni inferencia clínica.
 ## Brand Commitments
 Prioridad móvil confirmada: mínimo texto y elementos visibles, uso compacto del espacio. Al abrir la app, Pablo consulta primero el estado actual y los últimos sonidos; historial y ajustes van en vistas aparte.
 Español claro. El usuario aceptó una bitácora sencilla con estado y Salimos arriba, episodios y sesiones debajo.
 ## Evidence on Hand
-Plan en docs/NUA_AUDIO_PLAN.md. No existen grabaciones reales de Nua ni validación del detector.
+Plan en docs/NUA_AUDIO_PLAN.md. No existen grabaciones reales de Nua ni validación del detector. La recepción de un aviso Web Push de prueba en un iPhone real quedó confirmada el 2026-09-15; falta validar avisos automáticos con vocalizaciones reales.
 ## Product Principles
 El silencio no demuestra calma. Los huecos no cuentan como silencio. Las pruebas se identifican. La captura depende de una sesión activa.

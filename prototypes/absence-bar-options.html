@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1713">
+  <title>Nua · Opciones para visualizar una ausencia</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #0f1713;
+      --surface: #19231e;
+      --surface-2: #203029;
+      --ink: #edf5f0;
+      --muted: #acbcb3;
+      --green: #6bc99c;
+      --line: #34483d;
+      --control-line: #5c7467;
+      --quiet: #4c5d54;
+      --detected: #ff9a72;
+      --unknown: #b8c2bc;
+      --paused: #c2a2f2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+      accent-color: var(--green);
+      scrollbar-color: var(--control-line) var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1, h2 { text-wrap: balance; }
+    ::selection { color: var(--ink); background: #315944; }
+
+    .page {
+      width: min(100% - 32px, 980px);
+      margin-inline: auto;
+      padding: 38px 0 64px;
+    }
+
+    .brand {
+      margin-bottom: 30px;
+      font-size: 1.55rem;
+      font-weight: 780;
+      letter-spacing: -.04em;
+    }
+
+    .brand span { color: var(--green); }
+
+    .intro {
+      max-width: 680px;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      max-width: 620px;
+      font-size: clamp(1.75rem, 4.5vw, 2.8rem);
+      line-height: 1.08;
+      letter-spacing: -.035em;
+    }
+
+    .intro p {
+      max-width: 66ch;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: .95rem;
+      line-height: 1.55;
+    }
+
+    .sample {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px 24px;
+      align-items: end;
+      margin-bottom: 18px;
+      padding: 18px 0;
+      border-block: 1px solid var(--line);
+    }
+
+    .sample h2 { font-size: 1.1rem; line-height: 1.3; }
+    .sample p { margin-top: 4px; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+
+    .sample dl { display: flex; gap: 22px; }
+    .sample dt { color: var(--muted); font-size: .7rem; line-height: 1.3; }
+    .sample dd { margin-top: 4px; font-size: .95rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      margin-bottom: 30px;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgb(237 245 240 / .16); }
+    .swatch.quiet { background: var(--quiet); }
+    .swatch.detected { background: var(--detected); }
+    .swatch.unknown { background: var(--unknown); }
+    .swatch.paused { background: var(--paused); }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .option {
+      min-width: 0;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    .option-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 54px;
+      margin-bottom: 20px;
+    }
+
+    .option h2 { font-size: 1.05rem; line-height: 1.35; letter-spacing: -.01em; }
+    .option-head p { margin-top: 5px; color: var(--muted); font-size: .74rem; line-height: 1.45; }
+
+    .letter {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      border: 1px solid var(--control-line);
+      border-radius: 8px;
+      color: var(--green);
+      font-size: .76rem;
+      font-weight: 760;
+    }
+
+    .axis {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: .62rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .73rem;
+      line-height: 1.5;
+    }
+
+    .note strong { color: var(--ink); font-weight: 650; }
+
+    /* A · Episodios */
+    .episode-map {
+      position: relative;
+      height: 58px;
+      overflow: hidden;
+      border: 1px solid var(--control-line);
+      border-radius: 7px;
+      background: #26362e;
+    }
+
+    .episode-map::before {
+      content: "";
+      position: absolute;
+      inset: 28px 0 auto;
+      height: 2px;
+      background: var(--quiet);
+    }
+
+    .episode-mark {
+      position: absolute;
+      top: 10px;
+      width: 1px;
+      height: 28px;
+      background: var(--detected);
+      transform: translateX(-.5px);
+    }
+
+    .episode-mark::after {
+      content: "";
+      position: absolute;
+      left: -2px;
+      bottom: -3px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--detected);
+    }
+
+    .first-label {
+      position: absolute;
+      top: 3px;
+      left: 6.04%;
+      z-index: 2;
+      padding: 2px 4px;
+      color: var(--ink);
+      background: #563a2e;
+      border-radius: 3px;
+      font-size: .56rem;
+      white-space: nowrap;
+      transform: translateX(-3px);
+    }
+
+    .share {
+      display: grid;
+      grid-template-columns: 5fr 95fr;
+      height: 8px;
+      margin-top: 14px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: var(--quiet);
+    }
+
+    .share span { background: var(--detected); }
+    .share-label { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: .65rem; }
+    .share-label strong { color: var(--ink); font-weight: 650; }
+
+    /* B · Tiempo desplegado */
+    .folded { display: grid; gap: 9px; }
+    .fold-row { display: grid; grid-template-columns: 38px 1fr 38px; gap: 8px; align-items: center; }
+    .fold-time { color: var(--muted); font-size: .59rem; font-variant-numeric: tabular-nums; }
+    .fold-time:last-child { text-align: right; }
+    .fold-track { position: relative; height: 15px; overflow: hidden; border: 1px solid var(--control-line); border-radius: 4px; background: var(--quiet); }
+    .exact-detection, .exact-unknown { position: absolute; inset-block: 0; }
+    .exact-detection { background: var(--detected); }
+    .exact-unknown { min-width: 1px; background: var(--unknown); }
+
+    /* C · Ventanas */
+    .window-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+    .window {
+      position: relative;
+      min-height: 66px;
+      overflow: hidden;
+      padding: 9px 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #24332c;
+    }
+    .window::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: calc(var(--rate) * 1%);
+      max-height: 100%;
+      background: rgb(255 154 114 / .28);
+    }
+    .window time, .window strong { position: relative; z-index: 1; display: block; font-variant-numeric: tabular-nums; }
+    .window time { color: var(--muted); font-size: .59rem; }
+    .window strong { margin-top: 10px; font-size: .88rem; }
+    .window small { display: block; margin-top: 2px; color: var(--muted); font-size: .57rem; }
+
+    /* D · Ritmo */
+    .histogram-wrap { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; }
+    .histogram-scale { display: flex; flex-direction: column; justify-content: space-between; height: 96px; color: var(--muted); font-size: .56rem; text-align: right; }
+    .histogram {
+      display: grid;
+      grid-template-columns: repeat(21, minmax(0, 1fr));
+      align-items: end;
+      gap: 3px;
+      height: 96px;
+      padding-top: 3px;
+      border-bottom: 1px solid var(--control-line);
+      background: linear-gradient(to bottom, transparent 49.5%, var(--line) 50%, transparent 50.5%);
+    }
+    .bar { position: relative; min-height: 2px; height: calc(var(--seconds) / 75 * 100%); border-radius: 2px 2px 0 0; background: var(--detected); }
+    .bar.zero { background: var(--quiet); }
+    .histogram-labels { display: flex; justify-content: space-between; margin: 7px 0 0 37px; color: var(--muted); font-size: .62rem; font-variant-numeric: tabular-nums; }
+
+    .footer {
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .8rem;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 28px, 520px); padding-top: 24px; }
+      .brand { margin-bottom: 24px; }
+      .sample { grid-template-columns: 1fr; align-items: start; }
+      .sample dl { justify-content: space-between; gap: 12px; }
+      .options { grid-template-columns: 1fr; }
+      .option { padding: 18px; }
+    }
+
+    @media (max-width: 390px) {
+      .sample dl { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .sample dd { font-size: .86rem; }
+      .window-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .histogram { gap: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="brand" aria-label="Nua">nua<span>.</span></div>
+
+    <header class="intro">
+      <h1>Cuatro maneras de leer una ausencia</h1>
+      <p>Las cuatro opciones muestran la misma salida real. Buscan revelar cuándo hubo actividad detectada sin hacer que unos segundos parezcan ocupar toda la sesión. “Sin detecciones” significa audio analizado sin una detección; no prueba que Nua estuviera tranquila.</p>
+    </header>
+
+    <section class="sample" aria-label="Datos usados en la comparación">
+      <div>
+        <h2>Ausencia · 1 h 41 min</h2>
+        <p>15 sep, 13:33 — 15:15 · Casa · 54 episodios</p>
+      </div>
+      <dl>
+        <div><dt>Primera detección</dt><dd>6 min 10 s</dd></div>
+        <div><dt>Con detecciones</dt><dd>5%</dd></div>
+        <div><dt>Sin detecciones</dt><dd>95%</dd></div>
+      </dl>
+    </section>
+
+    <div class="legend" aria-label="Clave de color">
+      <span><i class="swatch quiet" aria-hidden="true"></i>Sin detecciones</span>
+      <span><i class="swatch detected" aria-hidden="true"></i>Con detecciones</span>
+      <span><i class="swatch unknown" aria-hidden="true"></i>Sin información</span>
+      <span><i class="swatch paused" aria-hidden="true"></i>Pausado</span>
+    </div>
+
+    <section class="options" aria-label="Opciones de visualización">
+      <article class="option">
+        <header class="option-head">
+          <div><h2>Mapa de episodios</h2><p>Una marca por episodio; la franja inferior conserva la proporción real.</p></div>
+          <span class="letter" aria-label="Opción A">A</span>
+        </header>
+        <div class="episode-map" id="episode-map" role="img" aria-label="Mapa temporal de 54 episodios detectados; la mayor concentración ocurre en el primer tercio de la ausencia">
+          <span class="first-label">primera · 13:39</span>
+        </div>
+        <div class="axis"><span>13:33</span><span>14:00</span><span>14:30</span><span>15:00</span><span>15:15</span></div>
+        <div class="share" aria-label="5 por ciento con detecciones y 95 por ciento sin detecciones"><span></span></div>
+        <div class="share-label"><span><strong>5%</strong> detectado</span><span><strong>95%</strong> sin detecciones</span></div>
+        <p class="note"><strong>Sirve para:</strong> localizar rápidamente cada episodio. Las rayas indican ocurrencias, no cuánto duraron.</p>
+      </article>
+
+      <article class="option">
+        <header class="option-head">
+          <div><h2>Tiempo desplegado</h2><p>La sesión se divide en seis renglones para que los segundos sí sean visibles.</p></div>
+          <span class="letter" aria-label="Opción B">B</span>
+        </header>
+        <div class="folded" id="folded" role="img" aria-label="Línea temporal desplegada en seis renglones, con duración proporcional de cada detección"></div>
+        <p class="note"><strong>Sirve para:</strong> comparar momentos y duración con mayor precisión. Ocupa más altura, pero evita exagerar cada detección.</p>
+      </article>
+
+      <article class="option">
+        <header class="option-head">
+          <div><h2>Ventanas de 10 minutos</h2><p>Cada bloque resume qué porcentaje de ese tramo tuvo detecciones.</p></div>
+          <span class="letter" aria-label="Opción C">C</span>
+        </header>
+        <div class="window-grid" id="window-grid" role="img" aria-label="Porcentaje de tiempo detectado en ventanas consecutivas de diez minutos"></div>
+        <p class="note"><strong>Sirve para:</strong> saber de un vistazo qué parte de la ausencia tuvo más actividad. Pierde el segundo exact.</p>
+      </article>
+
+      <article class="option">
+        <header class="option-head">
+          <div><h2>Ritmo de actividad</h2><p>Segundos detectados dentro de cada ventana de cinco minutos.</p></div>
+          <span class="letter" aria-label="Opción D">D</span>
+        </header>
+        <div class="histogram-wrap">
+          <div class="histogram-scale" aria-hidden="true"><span>75 s</span><span>38 s</span><span>0</span></div>
+          <div class="histogram" id="histogram" role="img" aria-label="Histograma de segundos detectados por cada cinco minutos"></div>
+        </div>
+        <div class="histogram-labels"><span>13:33</span><span>14:00</span><span>14:30</span><span>15:00</span><span>15:15</span></div>
+        <p class="note"><strong>Sirve para:</strong> ver picos, rachas y periodos vacíos. Es la lectura más rápida, pero agrupa los episodios.</p>
+      </article>
+    </section>
+
+    <p class="footer">La cobertura analizada de este caso fue 99.98% (redondeada a 100%). Los breves extremos sin información se muestran en gris claro donde la escala permite verlos.</p>
+  </main>
+
+  <script>
+    const totalSeconds = 6116.535;
+    const detected = [
+      [6.042,.080],[6.536,.080],[6.744,.064],[7.509,.032],[7.875,.175],[8.067,.048],[9.342,.048],[9.406,.016],[9.438,.016],[9.533,.032],[9.581,.016],[9.629,.080],[9.788,.080],[9.884,.032],
+      [11.271,.064],[11.366,.048],[11.924,.096],[12.514,.048],[12.578,.048],[12.705,.048],[12.849,.016],[12.897,.080],[12.992,.096],[13.120,.032],[13.184,.048],[13.407,.064],[13.566,.128],[13.710,.080],
+      [15.447,.016],[15.479,.080],[15.623,.032],[15.814,.048],[16.499,.096],[21.791,.143],[21.951,.048],[22.142,.032],[22.923,.128],[29.204,.048],[31.627,.032],[31.674,.064],[31.802,.048],[31.866,.128],[32.073,.080],[32.216,.032],[32.312,.080],[32.440,.048],
+      [35.070,.159],[35.245,.048],[35.325,.128],[35.532,.016],[35.676,.080],[40.521,.080],[44.283,.143],[44.602,.096],[44.714,.016],[44.746,.016],[44.809,.032],[46.148,.096],
+      [68.401,.064],[68.481,.032],[68.529,.048],[68.592,.048],[68.768,.032],[68.943,.016],[69.469,.016],[69.581,.080],[69.724,.048],[69.804,.032],[69.868,.064],[69.947,.032],[70.139,.048],
+      [80.436,.048],[83.800,.016],[83.847,.064],[83.943,.032],[84.007,.032],[84.150,.064],[84.294,.016],[85.282,.080],[89.442,.032],[92.471,.096],[92.647,.032],[92.726,.016],[92.758,.016],[93.667,.016],[93.699,.064],[93.858,.048],[94.304,.048],[97.779,.032]
+    ];
+    const episodes = [6.042,6.536,6.744,7.509,7.875,9.342,9.533,9.788,11.271,11.924,12.514,12.705,12.849,13.407,13.566,15.447,15.623,15.814,16.499,21.791,22.142,22.923,29.204,31.627,31.802,32.073,32.216,32.312,35.070,35.532,35.676,40.521,44.283,44.602,46.148,68.401,68.768,68.943,69.469,69.581,69.724,70.139,80.436,83.800,84.150,84.294,85.282,89.442,92.471,92.647,93.667,93.858,94.304,97.779];
+    const unknown = [[0,.001],[99.979,.021]];
+    const labels = ["13:33","13:50","14:07","14:24","14:41","14:58","15:15"];
+
+    const episodeMap = document.querySelector("#episode-map");
+    episodes.forEach((start) => {
+      const mark = document.createElement("i");
+      mark.className = "episode-mark";
+      mark.style.left = `${start}%`;
+      mark.setAttribute("aria-hidden", "true");
+      episodeMap.append(mark);
+    });
+
+    const folded = document.querySelector("#folded");
+    const rowCount = 6;
+    for (let row = 0; row < rowCount; row += 1) {
+      const rowStart = row * 100 / rowCount;
+      const rowEnd = (row + 1) * 100 / rowCount;
+      const line = document.createElement("div");
+      line.className = "fold-row";
+      line.innerHTML = `<span class="fold-time">${labels[row]}</span><div class="fold-track"></div><span class="fold-time">${labels[row + 1]}</span>`;
+      const track = line.querySelector(".fold-track");
+      [...unknown.map(([s,w]) => [s,w,"exact-unknown"]), ...detected.map(([s,w]) => [s,w,"exact-detection"])].forEach(([start,width,kind]) => {
+        const end = start + width;
+        const visibleStart = Math.max(start, rowStart);
+        const visibleEnd = Math.min(end, rowEnd);
+        if (visibleEnd <= visibleStart) return;
+        const segment = document.createElement("i");
+        segment.className = kind;
+        segment.style.left = `${(visibleStart - rowStart) / (rowEnd - rowStart) * 100}%`;
+        segment.style.width = `${(visibleEnd - visibleStart) / (rowEnd - rowStart) * 100}%`;
+        segment.setAttribute("aria-hidden", "true");
+        track.append(segment);
+      });
+      folded.append(line);
+    }
+
+    const tenMinuteSeconds = [43.2,76.7,24.4,57.5,29.2,0,11.7,22.4,21.4,24.4,0];
+    const windowGrid = document.querySelector("#window-grid");
+    tenMinuteSeconds.forEach((seconds, index) => {
+      const startMinute = index * 10;
+      const bucketLength = Math.min(600, totalSeconds - startMinute * 60);
+      const rate = bucketLength > 0 ? seconds / bucketLength * 100 : 0;
+      const start = new Date(Date.UTC(2000,0,1,13,33 + startMinute));
+      const time = `${String(start.getUTCHours()).padStart(2,"0")}:${String(start.getUTCMinutes()).padStart(2,"0")}`;
+      const cell = document.createElement("div");
+      cell.className = "window";
+      cell.style.setProperty("--rate", Math.min(rate,100));
+      cell.innerHTML = `<time>${time}</time><strong>${Math.round(rate)}%</strong><small>detectado</small>`;
+      windowGrid.append(cell);
+    });
+
+    const fiveMinuteSeconds = [0,43.2,60.1,16.6,21.5,2.9,31.2,26.3,4.9,24.4,0,0,0,11.7,22.4,0,2.9,18.5,11.7,12.7,0];
+    const histogram = document.querySelector("#histogram");
+    fiveMinuteSeconds.forEach((seconds) => {
+      const bar = document.createElement("i");
+      bar.className = `bar${seconds === 0 ? " zero" : ""}`;
+      bar.style.setProperty("--seconds", seconds);
+      bar.title = `${seconds.toLocaleString("es-MX", { maximumFractionDigits: 1 })} s detectados`;
+      bar.setAttribute("aria-hidden", "true");
+      histogram.append(bar);
+    });
+  </script>
+</body>
+</html>

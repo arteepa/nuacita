@@ -10,10 +10,10 @@ colors:
   tint: "#20362b"
   line: "#34483d"
   red: "#ff8981"
-  quiet: "#83cba5"
-  detected: "#e8b45f"
-  unknown: "#a6b0ba"
-  pause: "#d7bd7b"
+  quiet: "#4c5d54"
+  detected: "#ff9a72"
+  unknown: "#9aa59f"
+  pause: "#c2a2f2"
   accent-ink: "#0d1912"
   control-line: "#5c7467"
   success-ink: "#baf1cf"
@@ -115,7 +115,7 @@ La prioridad confirmada es móvil: pocos elementos, poco texto y uso compacto de
 El sistema construido usa un fondo verde-negro suave, superficies carbón verdosas, tinta clara y acento verde menta. La tipografía del sistema, los divisores finos y las filas de registros mantienen una jerarquía práctica. Las dimensiones y los colores documentan la implementación; no son preferencias confirmadas individualmente por el usuario. Fuente: `app/static/index.html`, `app/static/style.css` y `app/static/app.js`. Este documento no constituye un veredicto de revisión ni valida el detector de audio.
 
 **Key Characteristics:**
-- Estado y acción concentrados en una superficie blanca.
+- Estado operativo discreto en la cabecera; acción y contexto concentrados en una superficie blanca.
 - Tipografía del sistema y números tabulares para tiempos.
 - Filas compactas y controles secundarios desplegables.
 - Color acompañado por estados explícitos en español.
@@ -135,23 +135,23 @@ El verde menta señala acciones y selección sobre una base nocturna de verdes p
 - **Verde grisáceo — muted:** ayudas, fechas, conexión y metadatos.
 - **Divisor — line:** separación de filas, navegación y grupos.
 
-La cobertura distingue **quiet** (sin detecciones), **detected** (con detecciones), **unknown** (sin información) y **pause** (pausa). **red** identifica errores y acciones destructivas. Las pruebas utilizan una etiqueta ámbar. Estos tonos semánticos no son acentos decorativos alternativos.
+La cobertura distingue **quiet** (sin detecciones, verde grisáceo apagado), **detected** (con detecciones, coral luminoso), **unknown** (sin información, gris neutro) y **pause** (pausa, violeta). **red** identifica errores y acciones destructivas. Las pruebas utilizan una etiqueta ámbar. Estos tonos semánticos no son acentos decorativos alternativos.
 
 **The Estado explícito Rule.** El color siempre acompaña un nombre o una leyenda accesible; verde y ausencia de detecciones nunca significan calma.
 
 ## Typography
 
-Toda la interfaz usa la pila del sistema, sin fuente de display ni fuente externa. La jerarquía está definida en el frontmatter: encabezados de página, títulos de sección, títulos de episodio, cuerpo, etiquetas y metadatos. El título de captura adapta el encabezado a (1.25rem); la marca usa (1.75rem), peso (750) y espaciado (-.04em).
+Toda la interfaz usa la pila del sistema, sin fuente de display ni fuente externa. La jerarquía está definida en el frontmatter: encabezados de página, títulos de sección, títulos de episodio, cuerpo, etiquetas y metadatos. El estado operativo ocupa la cabecera a (.75rem) y peso normal para no competir con la marca, que usa (1.75rem), peso (750) y espaciado (-.04em).
 
 La base es (16px). Los campos conservan (1rem), los botones comunes (.875rem) y los párrafos un máximo de (70ch). Navegación móvil y etiquetas de prueba usan (.6875rem); son elementos auxiliares, no el tamaño del texto de lectura. Duraciones y horas usan cifras tabulares. No se introduce una escala editorial de grandes titulares.
 
 ## Layout
 
-El contenedor principal, cabecera y pie tienen un máximo de (760px), márgenes automáticos y (20px) de margen interior lateral. La cabecera móvil mide (64px). La captura usa (20px) de relleno; sus controles forman dos columnas de proporción (1fr / 1.2fr) y separación de (10px). El detalle empieza (24px) después del panel.
+El contenedor principal y la cabecera tienen un máximo de (760px), márgenes automáticos y (20px) de margen interior lateral. La cabecera móvil mide (64px). La captura usa (20px) de relleno; sus controles forman dos columnas de proporción (1fr / 1.2fr) y separación de (10px). El detalle empieza (24px) después del panel.
 
 A partir de (700px), la cabecera mide (80px), la captura aumenta su relleno a (24px) y Ahora, Ajustes y Probar audio se limitan a (540px). La navegación pasa del pie fijo a una fila superior de máximo (720px). Historial muestra lista de (250px) y detalle flexible, separados por (26px); el detalle añade divisor izquierdo y (24px) de relleno. En móvil lista y detalle ocupan vistas alternas, con regreso explícito a Sesiones.
 
-Los formularios tienen separación de (16px) y una columna en móvil; Ajustes pasa a dos columnas en escritorio, mientras la revisión conserva una. El pie reserva (88px) más el área segura inferior para la navegación móvil; en escritorio usa (24px) inferiores.
+Los formularios tienen separación de (16px) y una columna en móvil; Ajustes pasa a dos columnas en escritorio, mientras la revisión conserva una. La navegación móvil reserva su propia área segura inferior.
 
 ## Elevation & Depth
 
@@ -159,7 +159,7 @@ No hay sombras de caja. La superficie carbón separa la captura del fondo; los r
 
 ## Shapes
 
-Los paneles y el diálogo comparten la curva panel; botones y campos comparten control. Enlaces a vistas secundarias y carga de archivos usan inset. Las etiquetas de prueba usan badge. Los filtros son un grupo redondeado de (9px), con opciones interiores de (6px). La cobertura es una barra de (6px) de alto, radio de (3px), sin adornos. Los iconos son SVG de trazo redondeado, normalmente (22px) y grosor (1.7).
+Los paneles y el diálogo comparten la curva panel; botones y campos comparten control. Enlaces a vistas secundarias y carga de archivos usan inset. Las etiquetas de prueba usan badge. Los filtros son un grupo redondeado de (9px), con opciones interiores de (6px). La cobertura es una barra de (16px) de alto y radio de (4px): el tiempo sin detecciones retrocede en un verde grisáceo y las detecciones avanzan en coral, con gris para información faltante y violeta para pausas. Los iconos son SVG de trazo redondeado, normalmente (22px) y grosor (1.7).
 
 ## Components
 
@@ -173,25 +173,33 @@ El foco visible compartido es un contorno verde de (2px) con separación de (3px
 
 Campos blancos con borde (`#aebbb3`), etiqueta visible encima y separación superior de (7px). Su altura mínima es (44px); los textarea parten de (88px) y crecen verticalmente. Las casillas miden (20px) y se acompañan de su etiqueta. El foco comparte el tratamiento de los botones.
 
+### Avisos al iPhone
+
+Web Push amplía el desplegable existente de Ajustes; no crea una vista ni un paso de navegación. La sección mantiene una composición compacta: una frase de estado con `role="status"`, una ayuda contextual y sólo las acciones pertinentes, dispuestas en una fila flexible con separación horizontal de (20px) y salto de línea cuando haga falta.
+
+La interfaz nombra el bloqueo y el siguiente paso: HTTP remite a la dirección HTTPS privada; Safari sin instalación explica cómo añadir Nua a la pantalla de inicio; un navegador sin Web Push indica el requisito de iOS 16.4 o posterior; el permiso denegado remite a Ajustes del iPhone. Sin suscripción muestra **Activar en este iPhone**. Con suscripción muestra el número de dispositivos, **Desactivar en este iPhone** y **Enviar aviso de prueba**. El interruptor de avisos automáticos queda deshabilitado hasta que exista al menos una suscripción, y la calibración continúa siendo una condición separada.
+
+**The Estado antes que acción Rule.** La sección explica primero la condición real de este dispositivo y después ofrece únicamente la acción que puede resolverla.
+
 ### Navigation
 
 Tres destinos: Ahora, Historial y Ajustes. En móvil, icono y nombre se apilan en un pie blanco fijo, con altura mínima de opción (52px) y área segura inferior. `aria-current` cambia color, peso y grosor del SVG. En escritorio se disponen en línea, con altura mínima (48px) y subrayado activo de (2px). Probar audio se abre desde Ajustes y mantiene ese destino activo. El salto al contenido aparece al recibir foco.
 
 ### Cards / Containers
 
-La captura reúne estado, explicación cuando corresponde, sesión y duración, acciones y detalles de captura desplegables. En Ahora, una sesión activa oculta el título, fecha y duración duplicados del detalle; una sesión finalizada y los detalles de Historial conservan esa identificación. Los registros son filas con separadores; la selección de Historial usa fondo tonal en escritorio.
+La cabecera reúne en un solo punto el estado operativo y sustituye el indicador independiente de conexión. La captura conserva la explicación sólo cuando corresponde, sesión y duración, acciones y detalles desplegables; en el estado sano empieza directamente por los controles. En Ahora, una sesión activa oculta el título, fecha y duración duplicados del detalle; una sesión finalizada y los detalles de Historial conservan esa identificación. Los registros son filas con separadores; la selección de Historial usa fondo tonal en escritorio.
 
 ### Disclosure and audio
 
-Cobertura, revisiones, notas y opciones de sesión utilizan `details/summary`; los ajustes técnicos se agrupan del mismo modo. El resumen ocupa al menos (44px), con flecha CSS que gira al abrir. La revisión contiene descargas, duración completa del episodio, duración del clip con contexto y formulario. Los episodios con varios clips conservan la identificación de cada parte junto al reproductor.
+Cobertura, revisiones, notas y opciones de sesión utilizan `details/summary`; los ajustes técnicos se agrupan del mismo modo. El resumen ocupa al menos (44px), con flecha CSS que gira al abrir. La revisión contiene la duración completa del episodio, el formulario y las descargas «Descargar audio» (recorte adaptativo) y «Descargar original» (con la duración original con contexto). El reproductor carga el recorte adaptativo por defecto; «Escuchar con contexto» / «Escuchar recorte» cambia la versión y deja el audio pausado. Las muestras de calibración se escuchan completas, sin selector de recorte y con sólo «Descargar original». Los episodios con varios clips conservan la identificación de cada parte junto al reproductor.
 
-Los sonidos se ordenan del más reciente al más antiguo. Cada episodio mantiene título, hora, tiempo con detecciones y audio nativo visible, de (40px) de alto y ancho completo. Los fallos de captura o de clip siguen explícitos. El refresco conserva audio, foco y borradores; las notas y revisiones pendientes viven en memoria, no persisten después de recargar.
+Los sonidos se ordenan del más reciente al más antiguo. Ahora funciona como bandeja de catalogación y sólo muestra sonidos con revisión pendiente; al guardar una clasificación confirmada por el servidor, el sonido desaparece de Ahora y permanece disponible en Historial. Guardar como «Sin revisar» conserva el sonido en la bandeja. Cada episodio mantiene título, hora, tiempo con detecciones y audio nativo visible, de (40px) de alto y ancho completo. Los fallos de captura o de clip siguen explícitos. El refresco conserva audio, foco y borradores; las notas y revisiones pendientes viven en memoria, no persisten después de recargar.
 
 **The Detalle a petición Rule.** La información secundaria se abre junto a su contexto; el estado actual, la acción y la escucha permanecen visibles.
 
 ### Coverage and feedback
 
-La barra representa intervalos reales y aporta un nombre accesible. El desplegable de cobertura muestra nombres y duraciones para distinguir huecos, pausas y análisis. Las pruebas están identificadas. Los mensajes usan `role="status"`; el borrado requiere un diálogo que nombra lo que se elimina. La incertidumbre y la desconexión sustituyen datos obsoletos y desactivan controles de sesión cuando corresponde.
+La barra representa intervalos reales a escala temporal y aporta un nombre accesible. El fondo corresponde al tiempo sin detecciones; detecciones, huecos y pausas se posicionan sobre él según su inicio y duración exactos, sin ancho mínimo ni separadores que exageren intervalos breves. Debajo mantiene visible su clave de cuatro colores, la primera detección y la proporción con/sin detecciones calculada únicamente sobre tiempo analizado. El desplegable conserva duraciones, porcentaje de cobertura, revisiones y aclaraciones para distinguir huecos, pausas y análisis. Las pruebas están identificadas. Los mensajes usan `role="status"`; el borrado requiere un diálogo que nombra lo que se elimina. La incertidumbre y la desconexión sustituyen datos obsoletos y desactivan controles de sesión cuando corresponde.
 
 ## Do's and Don'ts
 

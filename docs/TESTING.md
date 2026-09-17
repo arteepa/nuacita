@@ -1,9 +1,17 @@
 # Pruebas de Nua
 
+## Recorte de clips, 2026-09-16 UTC (validación local)
+
+- 35 pruebas automatizadas pasan (`.venv/bin/python -m pytest -q`), con dos avisos de deprecación previos del cliente de pruebas. Los casos nuevos verifican fondo de distintas intensidades, un sonido suave anterior a otro fuerte, cola suave, pausas internas, silencio completo, audio continuo y límites de segmentos. La API comprueba clips existentes al reabrir la aplicación, original idéntico byte a byte, historial intacto, HTTP Range, caché concurrente, falta de disco/escritura, calibración sin recorte, retención de ambas versiones y borrado.
+- Navegador local: un clip sintético de 12 s se sirve recortado a 0.9 s. **Escuchar con contexto** carga los 12 s y **Escuchar recorte** vuelve a 0.9 s; ambas transiciones quedan en pausa. Descargas de ambas versiones verificadas. Interfaz revisada a 390 × 844 y 1280 × 900, sin desbordamiento; `node --check` y detector de interfaz sin hallazgos.
+- Validación numérica de cinco clips existentes, leídos del Pi sin modificar el servidor: 14.87 → 8.42 s, 14.87 → 12.73 s, 13.90 → 6.78 s, 11.95 → 9.34 s y 24.62 → 19.54 s. Copias y resultados locales en `artifacts/trim-validation/`, excluido del repositorio. Esto verifica reducción y preservación de muestras dentro del recorte; no sustituye la escucha de Nua ni demuestra que todos los sonidos suaves se conserven en cualquier entorno.
+- La muestra pública de perro ESC-50 con 5 s de silencio añadidos a cada extremo pasa de 15 s a 0.94 s. Dos clips de una vista de prueba previa permanecen intactos cuando no hay contraste suficiente. Análisis de 61 s medido en la Mac: alrededor de 1.3 ms por ejecución; no es una medición en ARM64.
+- Pendiente: desplegar esta versión en el Pi y comprobar auditivamente el resultado con Nua, especialmente quejidos. La presencia de ruido variable puede conservar parte del contexto; el original siempre está accesible.
+
 ## Evidencia inicial, 2026-09-14 UTC
 
 - Plataforma verificada por SSH: Raspberry Pi 4 ARM64, 7819 MiB RAM, Debian 13/Trixie, Docker 29.8.0 y Compose 5.5.1.
-- Capturas de entrada disponibles: ninguna. No se ha probado el Manricle físicamente.
+- Captura USB conectada: Audio-Technica/Clip-on USB microphone iTalk-02, identificador ALSA estable `iTalk02`.
 - Modelo real cargado en el contenedor: YAMNet MediaPipe float32 v1 + TFLite runtime 2.14.0 / Python 3.11, con delegate XNNPACK CPU.
 - Una prueba pública de perro de 5 s produjo un episodio etiquetado bark, puntuación 0.73828125; tres pruebas de 5 s (reloj, lluvia y llanto de bebé) produjeron cero episodios de vocalización canina. El resultado no identifica a Nua ni cuantifica la precisión del detector.
 - Tiempo observado de inferencia en el último bloque: 12 ms por ventana de 0.975 s. Es una medición puntual; no una garantía de latencia del aviso ni una prueba de carga prolongada.
@@ -25,21 +33,41 @@ Los archivos descargados para pruebas viven en `artifacts/`, excluido del reposi
 
 ## Pruebas automatizadas
 
-Ejecutar `.venv/bin/python -m pytest -q`. Incluyen cobertura sin doble conteo, separación de huecos y pausas, recuperación de sesión interrumpida, primer evento y contexto de clips, división de episodios largos, falta de espacio, resampling WAV estéreo, reproducción/revisión/exportación/borrado, archivo inválido, CSRF, selección de ajustes, invalidación de calibración, retención y notificaciones vencidas. El detector determinista de estas pruebas sólo existe dentro de tests.
+Ejecutar `.venv/bin/python -m pytest -q`. Incluyen cobertura sin doble conteo, separación de huecos y pausas, recuperación de sesión interrumpida, primer evento y contexto de clips, división de episodios largos, falta de espacio, resampling WAV estéreo, reproducción/revisión/exportación/borrado, archivo inválido, CSRF, selección de ajustes, invalidación de calibración, retención, suscripciones Web Push, enlace al episodio y notificaciones vencidas. El detector determinista de estas pruebas sólo existe dentro de tests.
 
 La prueba con timestamps UTC grandes evita que errores submicrosegundo de coma flotante se conviertan en huecos de captura. Se encontró y corrigió durante la primera prueba en ARM64.
 
-## Al conectar el micrófono
+## Verificación inicial del micrófono, 2026-09-14
 
-1. En Probar audio, buscar el dispositivo y grabar 20 s. Verificar que haya un clip reproducible, volumen suficiente y poca saturación.
-2. Comparar dos o tres posiciones razonables de la habitación con ventilador/aire acondicionado en su uso normal. No provocar malestar a Nua ni reproducir sonidos que la alteren.
-3. Mantener una sesión de 30–60 min. Revisar temperatura, cola de análisis, bloques perdidos y cobertura.
-4. Desconectar y reconectar el USB durante una prueba: debe pasar a sin información, recuperar captura y mantener el intervalo desconocido.
-5. Reiniciar sólo el contenedor durante una prueba: la sesión debe cerrarse, mantener registros y no reactivar la grabación hasta iniciar otra.
-6. Revisar grabaciones con y sin alertas de sesiones diferentes. Medir falsos avisos por hora, omisiones y demora. No calibrar y evaluar sobre los mismos ejemplos.
-7. Probar acceso desde iPhone por datos móviles y Tailscale. Cuando se configure el proveedor, comprobar aviso con pantalla bloqueada y caducidad tras pérdida de internet.
+- El kernel registró el iTalk-02 como dispositivo USB Audio y creó `pcmC3D0c`.
+- ALSA dentro del contenedor enumeró `plughw:CARD=iTalk02,DEV=0` y una captura directa de 2 s a mono/16 kHz produjo 32,000 muestras, con RMS observado de -38.5 dBFS y pico de -27.9 dBFS. La medición sólo confirma señal de entrada en ese momento; no calibra alcance ni sensibilidad.
+- Docker oculta `/proc/asound` por defecto. La enumeración de la aplicación se cambió para usar los nodos de captura de `/dev/snd` y los identificadores de `/sys/class/sound`, que sí están disponibles dentro del contenedor.
+- Tras desplegar la corrección, `/api/devices` mostró `iTalk-02` y la selección automática persistió `plughw:CARD=iTalk02,DEV=0`. La prueba integrada de calibración terminó en 20.4 s, analizó 19.5 s, guardó un clip de 19.5 s y registró cero bloques descartados, 0 % de saturación y RMS final de -39.2 dBFS. No hubo vocalizaciones detectadas; ese resultado no demuestra calma ni valida todavía la sensibilidad para Nua.
+- Una segunda calibración de 20.5 s conservó un clip audible que el usuario confirmó como claro; llegó a -24.1 dBFS sin saturación ni bloques descartados. Los ladridos humanos simulados no superaron el umbral del detector, por lo que aún hace falta probar vocalizaciones reales.
+- Al desconectar el USB durante una sesión, ALSA informó `No such device`, la app mostró el reintento y recuperó la captura automáticamente tras reconectarlo. El hueco de 14.9 s quedó como desconocido y no como silencio; después continuó sin bloques descartados.
+- Una sesión continua de 31 min 19 s alcanzó 99.95 % de cobertura, con 1.03 s desconocidos, cero errores, cero bloques descartados y 0 % de saturación. Al finalizar, la Raspberry estaba a 42.4 °C y el contenedor usaba aproximadamente 52 MiB de su límite de 768 MiB.
+- Reiniciar sólo el contenedor durante una sesión cerró ésta con `service_stopped`, conservó historial y ajustes, no reactivó la grabación y volvió a estado saludable con el iTalk-02 disponible. Tailscale Serve continuó respondiendo en la misma dirección.
+- Un reinicio controlado de la Raspberry produjo un identificador de arranque nuevo. Docker, containerd, Tailscale, Tailscale Serve y Nuacita regresaron automáticamente; el historial y la selección `plughw:CARD=iTalk02,DEV=0` persistieron y no se inició ninguna grabación. Una calibración posterior guardó 20.475 s mono/16 kHz con RMS global de -34.6 dBFS y 327,359 muestras no nulas, sin saturación, bloques descartados ni errores de captura.
 
-No se ha comprobado recuperación tras reinicio completo de la Pi, recepción real de notificaciones ni captura USB estable. No hay hardware de audio conectado y no se fabrican resultados de esa etapa.
+## Pruebas pendientes con el micrófono
+
+1. Comparar dos o tres posiciones razonables de la habitación con ventilador/aire acondicionado en su uso normal. No provocar malestar a Nua ni reproducir sonidos que la alteren.
+2. Revisar grabaciones con y sin alertas de sesiones diferentes. Medir falsos avisos por hora, omisiones y demora. No calibrar y evaluar sobre los mismos ejemplos.
+3. Probar acceso desde iPhone por datos móviles, con Wi-Fi desactivado y Tailscale conectado.
+4. Confirmado el 2026-09-15: instalar Nua desde su dirección HTTPS en la pantalla de inicio del iPhone, activar Web Push y recibir un aviso de prueba. Falta comprobar la caducidad tras pérdida de internet.
+
+La recepción real de un aviso de prueba quedó confirmada por el usuario y el servidor registra una suscripción activa. No se han comprobado todavía los avisos automáticos ni la sensibilidad con vocalizaciones reales de Nua.
+
+## Verificación restante de Web Push
+
+Comprobar la sección **Ajustes → Avisos al iPhone** en estos estados, sin confundir mensajes de interfaz con recepción real:
+
+1. Desde HTTP, debe explicar que la activación requiere la dirección HTTPS privada y no ofrecer **Activar**.
+2. En Safari del iPhone por HTTPS, antes de instalar, debe indicar **Añadir a pantalla de inicio** y no pedir permiso todavía.
+3. En una instalación sin las API de Web Push, debe mostrar el requisito de iOS 16.4 o posterior. Con el permiso denegado, debe remitir a **Ajustes del iPhone → Notificaciones → Nua**.
+4. En la PWA compatible y aún no suscrita, debe ofrecer **Activar en este iPhone**. Tras conceder permiso, debe mostrar el dispositivo como suscrito, el total registrado y las acciones **Enviar aviso de prueba** y **Desactivar en este iPhone**.
+5. La entrega real de la prueba ya está confirmada. Falta generar un episodio elegible, comprobar que tocar el aviso abre esa sesión y episodio en Historial, y verificar caducidad, agrupación de ausencia y estado aceptado/parcial/fallido en la bitácora.
+6. Desactivar el dispositivo y confirmar que deja de contar como suscripción activa y de recibir pruebas. Repetir activación y baja en un segundo iPhone para verificar independencia por dispositivo.
 
 ## Verificación adicional de despliegue
 
@@ -47,7 +75,7 @@ No se ha comprobado recuperación tras reinicio completo de la Pi, recepción re
 - Memoria observada durante esa prueba: aproximadamente 49 MiB de 768 MiB asignados; temperatura posterior 43.3 °C.
 - Servicio saludable, UID 10001, filesystem de contenedor de sólo lectura y restart unless-stopped comprobados por Docker.
 - Se recreó el contenedor durante una actualización y persistieron las sesiones y el clip público previamente guardados. No se reinició la Raspberry.
-- 15 pruebas automatizadas pasan en la Mac con las mismas versiones de FastAPI/Starlette usadas en el contenedor; dos advertencias de deprecación del cliente de tests, sin fallos.
+- 18 pruebas automatizadas pasan en la Mac con las mismas versiones de FastAPI/Starlette usadas en el contenedor; dos advertencias de deprecación del cliente de tests, sin fallos.
 
 ## Interfaz y borradores
 
