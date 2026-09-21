@@ -44,6 +44,8 @@ Abre http://127.0.0.1:8087. El túnel usa la identidad SSH fijada y Tailscale. E
 
 ## Desarrollo
 
+El código se edita directamente en piserver. Desde esta Mac ejecuta `./scripts/pi-code.sh` para abrir Codex en una sesión persistente de tmux. Consulta [el flujo de edición directa](docs/DIRECT_EDIT.md). El despliegue antiguo desde Mac está deshabilitado.
+
 ### Entrenamiento
 
 La pestaña **Entrenamiento** permite preparar una práctica breve con **Salimos** y terminarla con **Regresamos**. Guarda el objetivo al iniciar, muestra una cuenta regresiva y conserva la práctica en Historial. No se pausa una práctica: al volver, se termina y la siguiente salida empieza una sesión nueva.
@@ -80,9 +82,12 @@ En macOS, si no hay runtime TFLite, la web muestra el detector no disponible. La
 - `app/notifications.py`: claves VAPID, suscripciones Web Push y registro de envíos.
 - `app/static/`: interfaz, estilos y tipografía autoalojada.
 - `tests/`: pruebas con datos temporales. No contienen grabaciones privadas.
-- `scripts/deploy.py`: despliegue que consulta la guía vigente por SSH.
+- `scripts/pi-code.sh`: abre Codex en el Pi mediante SSH y tmux.
+- `scripts/apply_on_pi.py`: respalda SQLite y aplica cambios cuando no hay sesión activa.
+- `scripts/test_on_pi.sh`: pruebas aisladas en Docker sin datos reales.
+- `scripts/deploy.py`: comando antiguo bloqueado para evitar sobrescribir el Pi.
 - `scripts/smoke.py`: prueba de extremo a extremo con muestras públicas preparadas localmente.
-- `scripts/verify_deployment.py`: comprobaciones no destructivas del despliegue.
+- `scripts/verify_deployment.py`: pruebas históricas que crean sesiones en la app; requieren autorización para usar datos reales.
 - `docs/TESTING.md`: evidencia, muestras públicas y pruebas pendientes.
 
 ## Límites

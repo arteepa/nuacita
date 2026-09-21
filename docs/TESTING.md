@@ -86,3 +86,9 @@ Comprobar la sección **Ajustes → Avisos al iPhone** en estos estados, sin con
 Se revisaron portada y detalle en escritorio y a 390 × 844 px, incluyendo reproducción visible, corrección, notas y estados. La revisión independiente encontró y cerró un fallo de pérdida de borradores al terminar/refrescar sesiones. Prueba real en navegador: escribir nota sin guardar en una calibración, terminarla y comprobar texto intacto + «Sin guardar»; después cambiar entre sesiones con una revisión pendiente y comprobar su conservación. Se guardaron los textos de prueba para no dejar borradores pendientes en el navegador.
 
 Los borradores viven sólo en memoria de la página. Las actualizaciones de datos y cambios de sesión los conservan. Recargar o cerrar muestra el aviso del navegador; para persistir hay que pulsar Guardar. La revisión fue limitada a las capturas y código inspeccionados, no una auditoría de VoiceOver ni de captura USB.
+
+## Edición directa, 2026-09-21 UTC
+
+Codex CLI 0.155.1 y tmux 3.5a instalados como herramientas del host; repositorio Git en `codex/piserver-direct` con historial previo conservado. Código `app/` montado de sólo lectura, contenedor recreado sin reconstruir la imagen ni reiniciar el host. 46 pruebas pasan en un contenedor temporal sin datos, secretos ni audio reales; dos avisos de deprecación previos. Las guardas del comando de aplicación bloquean una sesión activa y una iniciada durante la preparación.
+
+Salud Docker `healthy`, modelo listo y HTTP 200 para portada, `/healthz`, `/api/training` y archivos estáticos. Acceso HTTPS privado verificado desde Mac. Todas las filas de todas las tablas SQLite coinciden con la copia previa; clips y clave VAPID conservados. La copia consistente inicial quedó en Pi y Mac con el mismo SHA256 e integridad `ok`. No se inició captura ni se enviaron notificaciones. Ver `docs/DIRECT_EDIT.md` para operación y recuperación.

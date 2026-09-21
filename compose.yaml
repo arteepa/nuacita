@@ -8,6 +8,7 @@ services:
     ports:
       - "127.0.0.1:8087:8080"
     volumes:
+      - ./app:/app/app:ro
       - ./data:/data
       - /dev/snd:/dev/snd
     group_add:
