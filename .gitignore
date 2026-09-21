@@ -16,3 +16,6 @@ artifacts/
 .claude/
 *.pem
 *.key
+
+# Respaldos locales diarios (rotación 30 días; los externos van a Dropbox)
+backups/

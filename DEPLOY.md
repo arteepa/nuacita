@@ -23,6 +23,15 @@ Versión de aplicación: 0.3.0 (Entrenamiento). Último despliegue: 2026-09-21 U
 - Recursos: 768 MB RAM, 2 CPU, 100 PID, logs 5 MB × 2, tmpfs de 64 MB.
 - Reinicio `unless-stopped` y comprobación HTTP cada 30 s. La salud del servicio no implica un micrófono conectado: eso se ve por separado en la web.
 
+## Respaldo diario a Dropbox
+
+`respaldo-diario.sh` corre desde el crontab de pablo a las 06:15 (escalonado 15 minutos tras fitz, que corre a las 06:00). Crea un respaldo verificado de `data/nua.db` con la API de backup de SQLite y `PRAGMA integrity_check` en `/srv/apps/nuacita/backups/nua-<AAAAMMDD-HHMMSS>.db`, rota los respaldos locales a 30 días y sube con rclone al remote `dropbox` ya configurado en el usuario pablo:
+
+- BD: `rclone copy /srv/apps/nuacita/backups dropbox:_backups/nuacita --include 'nua-*.db'` (Dropbox acumula; la rotación es sólo local).
+- Clips: `rclone copy /srv/apps/nuacita/data/clips dropbox:_backups/nuacita/clips --include '*.wav'` (incremental, sólo copia los nuevos).
+
+Log: `/srv/apps/nuacita/backups/respaldo-diario.log`. No se respaldan secretos: `webpush-vapid-private.pem` y `/etc/piserver/secrets/` quedan fuera. Verificar con `rclone ls dropbox:_backups/nuacita` y `rclone size dropbox:_backups/nuacita/clips`.
+
 ## Operación
 
 **Desde 2026-09-21 UTC:** desarrollo directo en el Pi, con Git y montaje `./app:/app/app:ro`. Ejecuta `python3 scripts/apply_on_pi.py` para respaldar SQLite y aplicar cambios cuando no haya sesión activa; `--build` reconstruye dependencias. Acceso desde Mac: `./scripts/pi-code.sh`. Ver `docs/DIRECT_EDIT.md` para respaldo inicial, pruebas y recuperación.
