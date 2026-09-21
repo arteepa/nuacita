@@ -8,3 +8,11 @@ data/
 .env
 .impeccable/review/
 artifacts/
+
+# Server backups and local agent credentials
+.deploy-backups/
+._*
+.codex/
+.claude/
+*.pem
+*.key

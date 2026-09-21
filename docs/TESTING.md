@@ -33,6 +33,10 @@ Los archivos descargados para pruebas viven en `artifacts/`, excluido del reposi
 
 ## Pruebas automatizadas
 
+Entrenamiento (2026-09-18): 45 pruebas de Python pasan, incluidas media por sesión, salidas sin ladrido, correcciones, aullidos anteriores, exclusión de huecos/pausas/cambios/interrupciones e identidad incierta anterior, arranque subsegundo, vocalización inmediata, objetivo persistido, alerta tras silencio, permiso de notificaciones, ausencia de agrupación durante prácticas y cancelación tras regresar. Dos advertencias preexistentes de deprecación de Starlette/AnyIO.
+
+Navegador Chrome local con datos sintéticos aislados: verificados 390 × 844 y 1280 × 900, ausencia de desbordamiento a 320 px, promedio/sugerencia, inicio, vencimiento del contador, recuperación al recargar, alerta tras vocalización en distintas pestañas, controles deshabilitados sin conexión, regreso e historial. Capturas en `.impeccable/review/`. No se enviaron notificaciones reales ni se activó el micrófono físico. Sigue pendiente comprobar esta nueva alerta de entrenamiento en un iPhone real y con el detector de la Raspberry. El contador no envía Push al vencer; la pantalla lo explica.
+
 Ejecutar `.venv/bin/python -m pytest -q`. Incluyen cobertura sin doble conteo, separación de huecos y pausas, recuperación de sesión interrumpida, primer evento y contexto de clips, división de episodios largos, falta de espacio, resampling WAV estéreo, reproducción/revisión/exportación/borrado, archivo inválido, CSRF, selección de ajustes, invalidación de calibración, retención, suscripciones Web Push, enlace al episodio y notificaciones vencidas. El detector determinista de estas pruebas sólo existe dentro de tests.
 
 La prueba con timestamps UTC grandes evita que errores submicrosegundo de coma flotante se conviertan en huecos de captura. Se encontró y corrigió durante la primera prueba en ARM64.

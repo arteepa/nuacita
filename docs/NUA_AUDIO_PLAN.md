@@ -142,8 +142,7 @@ Comparar sesiones similares, mostrando cambios de ubicación, micrófono, modelo
 
 ## 9. Notificaciones y acceso remoto
 
-- Modo entrenamiento: priorizar aviso temprano de una vocalización probable, con revisión manual en cámara.
-- Modo ausencia: agrupar avisos y evitar uno por cada ladrido.
+- Frecuencia configurable: agrupar avisos durante N segundos para evitar uno por cada ladrido, o avisar por cada episodio cuando se priorice la alerta temprana.
 - Mensajes descriptivos: Posible aullido detectado, con hora y acceso seguro al clip. No Nua está sufriendo como afirmación automática.
 - Registrar evento, envío, reintentos y errores por separado. Envío aceptado por proveedor no garantiza lectura o entrega al teléfono.
 - Desduplicar por episodio y usar caducidad. Tras recuperar internet, los eventos viejos van al resumen, no como alertas en vivo.

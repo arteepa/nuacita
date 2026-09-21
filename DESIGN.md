@@ -7,6 +7,7 @@ colors:
   ink: "#edf5f0"
   muted: "#acbcb3"
   forest: "#6bc99c"
+  monitor: "#85c6a4"
   tint: "#20362b"
   line: "#34483d"
   red: "#ff8981"
@@ -110,7 +111,7 @@ components:
 
 **Creative North Star: "Control de bolsillo"**
 
-La prioridad confirmada es móvil: pocos elementos, poco texto y uso compacto del espacio. La interfaz permite consultar el estado actual y escuchar sonidos recientes; el historial y los ajustes tienen vistas propias. La dirección se construyó directamente en código a partir de ese pedido, sin comp raster ni aprobación de una propuesta visual separada.
+La prioridad confirmada es móvil: pocos elementos, poco texto y uso compacto del espacio. La interfaz permite consultar el estado actual y el historial de ausencias en Ahora; entrenamiento y ajustes tienen vistas propias. Los pendientes de catalogar viven en Ajustes → Calibración. La dirección se construyó directamente en código a partir de ese pedido, sin comp raster ni aprobación de una propuesta visual separada.
 
 El sistema construido usa un fondo verde-negro suave, superficies carbón verdosas, tinta clara y acento verde menta. La tipografía del sistema, los divisores finos y las filas de registros mantienen una jerarquía práctica. Las dimensiones y los colores documentan la implementación; no son preferencias confirmadas individualmente por el usuario. Fuente: `app/static/index.html`, `app/static/style.css` y `app/static/app.js`. Este documento no constituye un veredicto de revisión ni valida el detector de audio.
 
@@ -129,7 +130,7 @@ El verde menta señala acciones y selección sobre una base nocturna de verdes p
 - **Verde profundo — tint:** selección de filas, hover secundario y mensajes de resultado.
 
 ### Neutral
-- **Verde-negro — paper:** fondo de la página y selector de tipo de salida.
+- **Verde-negro — paper:** fondo de la página.
 - **Carbón verde — white:** panel de captura, campos y navegación móvil.
 - **Tinta clara — ink:** títulos, controles y datos principales.
 - **Verde grisáceo — muted:** ayudas, fechas, conexión y metadatos.
@@ -149,7 +150,7 @@ La base es (16px). Los campos conservan (1rem), los botones comunes (.875rem) y 
 
 El contenedor principal y la cabecera tienen un máximo de (760px), márgenes automáticos y (20px) de margen interior lateral. La cabecera móvil mide (64px). La captura usa (20px) de relleno; sus controles forman dos columnas de proporción (1fr / 1.2fr) y separación de (10px). El detalle empieza (24px) después del panel.
 
-A partir de (700px), la cabecera mide (80px), la captura aumenta su relleno a (24px) y Ahora, Ajustes y Probar audio se limitan a (540px). La navegación pasa del pie fijo a una fila superior de máximo (720px). Historial muestra lista de (250px) y detalle flexible, separados por (26px); el detalle añade divisor izquierdo y (24px) de relleno. En móvil lista y detalle ocupan vistas alternas, con regreso explícito a Sesiones.
+A partir de (700px), la cabecera mide (80px), la captura aumenta su relleno a (24px) y Ahora, Entrenamiento, el detalle de ausencia, Ajustes y Probar audio se limitan a (540px). La navegación pasa del pie fijo a una fila superior de máximo (720px). El historial se muestra como filas de ancho completo bajo el panel de Ahora, separado por (24px). Cada fila abre el detalle en una vista propia, con «Volver a ausencias» visible en móvil y escritorio.
 
 Los formularios tienen separación de (16px) y una columna en móvil; Ajustes pasa a dos columnas en escritorio, mientras la revisión conserva una. La navegación móvil reserva su propia área segura inferior.
 
@@ -159,7 +160,7 @@ No hay sombras de caja. La superficie carbón separa la captura del fondo; los r
 
 ## Shapes
 
-Los paneles y el diálogo comparten la curva panel; botones y campos comparten control. Enlaces a vistas secundarias y carga de archivos usan inset. Las etiquetas de prueba usan badge. Los filtros son un grupo redondeado de (9px), con opciones interiores de (6px). La cobertura es una barra de (16px) de alto y radio de (4px): el tiempo sin detecciones retrocede en un verde grisáceo y las detecciones avanzan en coral, con gris para información faltante y violeta para pausas. Los iconos son SVG de trazo redondeado, normalmente (22px) y grosor (1.7).
+Los paneles y el diálogo comparten la curva panel; botones y campos comparten control. Enlaces a vistas secundarias y carga de archivos usan inset. Las etiquetas de prueba usan badge. La cobertura es una barra de (16px) de alto y radio de (4px): el tiempo sin detecciones retrocede en un verde grisáceo y las detecciones avanzan en coral, con gris para información faltante y violeta para pausas. Los iconos son SVG de trazo redondeado, normalmente (22px) y grosor (1.7).
 
 ## Components
 
@@ -179,21 +180,33 @@ Web Push amplía el desplegable existente de Ajustes; no crea una vista ni un pa
 
 La interfaz nombra el bloqueo y el siguiente paso: HTTP remite a la dirección HTTPS privada; Safari sin instalación explica cómo añadir Nua a la pantalla de inicio; un navegador sin Web Push indica el requisito de iOS 16.4 o posterior; el permiso denegado remite a Ajustes del iPhone. Sin suscripción muestra **Activar en este iPhone**. Con suscripción muestra el número de dispositivos, **Desactivar en este iPhone** y **Enviar aviso de prueba**. El interruptor de avisos automáticos queda deshabilitado hasta que exista al menos una suscripción, y la calibración continúa siendo una condición separada.
 
+La frecuencia se configura en este mismo grupo: **Agrupar avisos** muestra un intervalo en segundos (120 por defecto), mientras **Avisar cada episodio** oculta ese campo. La política elegida se guarda con cada ausencia para que no cambie a mitad de una sesión.
+
 **The Estado antes que acción Rule.** La sección explica primero la condición real de este dispositivo y después ofrece únicamente la acción que puede resolverla.
 
 ### Navigation
 
-Tres destinos: Ahora, Historial y Ajustes. En móvil, icono y nombre se apilan en un pie blanco fijo, con altura mínima de opción (52px) y área segura inferior. `aria-current` cambia color, peso y grosor del SVG. En escritorio se disponen en línea, con altura mínima (48px) y subrayado activo de (2px). Probar audio se abre desde Ajustes y mantiene ese destino activo. El salto al contenido aparece al recibir foco.
+Tres destinos: Ahora, Entrenamiento y Ajustes. Ahora incluye el historial de ausencias y permanece activo al abrir un detalle. Los enlaces directos a sesiones y episodios conservan la ruta de Historial; la antigua ruta sin sesión lleva a Ahora. En móvil, icono y nombre se apilan en un pie carbón verde fijo, con altura mínima de opción (52px) y área segura inferior. `aria-current` cambia color, peso y grosor del SVG. En escritorio se disponen en línea, con altura mínima (48px) y subrayado activo de (2px). Probar audio se abre desde Ajustes y mantiene ese destino activo. El salto al contenido aparece al recibir foco.
+
+### Entrenamiento
+
+La práctica reutiliza el panel de sesión, las cifras tabulares y las acciones menta. El promedio hasta el primer ladrido se muestra en una fila de etiqueta y valor alineados por la base, con separación de (16px). Debajo, una ayuda declara cuántas sesiones aportan evidencia, cuántos primeros ladridos están confirmados como Nua y si el promedio es provisional. La falta de referencia se expresa con texto, sin convertirla en cero ni en un estado de éxito.
+
+La propuesta de regreso ocupa una línea de (1rem) y peso (600); **Acortar esta práctica** despliega el campo de segundos. **Salimos** y **Regresamos** ocupan todo el ancho del panel. Al iniciar, la referencia y el objetivo quedan fijados para esa práctica. El contador reemplaza la preparación con cifras de (1.5rem), peso (650) y tiempo de reloj desde el inicio; no se pausa ni aumenta el objetivo por ausencia de detecciones. Sin conexión deja de presentar una cuenta fiable y muestra **Tiempo sin actualizar**, con ayuda explícita y controles de sesión deshabilitados.
+
+La alerta de regreso vive antes de las vistas, con `role="alert"`, para conservarse al cambiar de destino mientras siga vigente la práctica. Usa superficie, borde y tinta de error, radio de (14px) y relleno de (16px); el enlace **Ver entrenamiento** devuelve al contexto. Distingue vocalización, tiempo planeado alcanzado y audio no confirmado. La vocalización tiene prioridad sobre los otros estados. La alerta desaparece cuando termina la práctica; no es un mensaje pasajero ni un modal.
+
+La ayuda distingue el aviso visual del envío al iPhone: el contador de regreso sólo se muestra en pantalla y no envía una notificación por tiempo. Los avisos por vocalización requieren activación, detector validado y suscripción; durante entrenamiento omiten la agrupación y sus envíos pendientes se cancelan al finalizar. **Cómo elegimos el tiempo** y **Cómo aumentar su tolerancia** mantienen la explicación en desplegables. La última práctica enlaza a Historial para revisar sonidos y anotar observaciones. El promedio se presenta como evidencia orientativa, nunca como tiempo seguro; la cámara y las señales observables conservan su lugar en la ayuda.
 
 ### Cards / Containers
 
-La cabecera reúne en un solo punto el estado operativo y sustituye el indicador independiente de conexión. La captura conserva la explicación sólo cuando corresponde, sesión y duración, acciones y detalles desplegables; en el estado sano empieza directamente por los controles. En Ahora, una sesión activa oculta el título, fecha y duración duplicados del detalle; una sesión finalizada y los detalles de Historial conservan esa identificación. Los registros son filas con separadores; la selección de Historial usa fondo tonal en escritorio.
+La cabecera reúne en un solo punto el estado operativo y sustituye el indicador independiente de conexión. La captura conserva la explicación sólo cuando corresponde, sesión y duración, acciones y detalles desplegables; en el estado sano empieza directamente por los controles. En Ahora se conserva la tarjeta «Última ausencia» con fecha, duración, cobertura y resumen de la última ausencia terminada; el historial aparece debajo. Los pendientes permanecen en Ajustes → Calibración. Cada detalle conserva su título, fecha, duración, cobertura, sonidos y notas. Los registros son filas con separadores; la selección usa fondo tonal en escritorio.
 
 ### Disclosure and audio
 
 Cobertura, revisiones, notas y opciones de sesión utilizan `details/summary`; los ajustes técnicos se agrupan del mismo modo. El resumen ocupa al menos (44px), con flecha CSS que gira al abrir. La revisión contiene la duración completa del episodio, el formulario y las descargas «Descargar audio» (recorte adaptativo) y «Descargar original» (con la duración original con contexto). El reproductor carga el recorte adaptativo por defecto; «Escuchar con contexto» / «Escuchar recorte» cambia la versión y deja el audio pausado. Las muestras de calibración se escuchan completas, sin selector de recorte y con sólo «Descargar original». Los episodios con varios clips conservan la identificación de cada parte junto al reproductor.
 
-Los sonidos se ordenan del más reciente al más antiguo. Ahora funciona como bandeja de catalogación y sólo muestra sonidos con revisión pendiente; al guardar una clasificación confirmada por el servidor, el sonido desaparece de Ahora y permanece disponible en Historial. Guardar como «Sin revisar» conserva el sonido en la bandeja. Cada episodio mantiene título, hora, tiempo con detecciones y audio nativo visible, de (40px) de alto y ancho completo. Los fallos de captura o de clip siguen explícitos. El refresco conserva audio, foco y borradores; las notas y revisiones pendientes viven en memoria, no persisten después de recargar.
+Los sonidos se ordenan del más reciente al más antiguo. Ajustes → Calibración contiene la bandeja de catalogación de la sesión activa o la última salida, cerrada por defecto. Sólo muestra sonidos con revisión pendiente; al guardar una clasificación confirmada por el servidor, el sonido desaparece de la bandeja y permanece disponible en el historial de ausencias. Guardar como «Sin revisar» conserva el sonido en la bandeja. Sin pendientes se muestra un estado vacío explícito. Los formularios de revisión permanecen fuera del formulario de ajustes. Cada episodio mantiene título, hora, tiempo con detecciones y audio nativo visible, de (40px) de alto y ancho completo. Los fallos de captura o de clip siguen explícitos. El refresco conserva audio, foco y borradores; las notas y revisiones pendientes viven en memoria, no persisten después de recargar.
 
 **The Detalle a petición Rule.** La información secundaria se abre junto a su contexto; el estado actual, la acción y la escucha permanecen visibles.
 

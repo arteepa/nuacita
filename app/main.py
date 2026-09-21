@@ -26,14 +26,22 @@ from .audio import Engine, RATE, devices
 from .clips import CLIP_LOCK, clip_paths, playback_path
 from .notifications import Notifications
 from .store import Store
+from . import training
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(name)s %(message)s')
 ROOT=Path(__file__).resolve().parent
-VERSION='0.2.0'
+VERSION='0.3.0'
 
 
 class SessionInput(BaseModel):
-    mode: Literal['absence','training','calibration']='absence'
+    mode: Literal['absence','calibration','training']='absence'
+    training_seconds: int | None=Field(default=None,ge=1,le=3600)
+
+    @model_validator(mode='after')
+    def training_only(self):
+        if self.training_seconds is not None and self.mode != 'training':
+            raise ValueError('La duración de práctica sólo corresponde a Entrenamiento.')
+        return self
 
 
 class SettingsInput(BaseModel):
@@ -45,6 +53,8 @@ class SettingsInput(BaseModel):
     retention_days: int=Field(default=7,ge=1,le=90)
     max_clip_mb: int=Field(default=512,ge=32,le=4096)
     notifications: bool=False
+    notification_mode: Literal['grouped','every_episode']='grouped'
+    notification_group_seconds: int=Field(default=120,ge=1,le=3600)
     calibrated: bool=False
     whimpers: bool=False
     location: str=Field(default='Casa',max_length=120)
@@ -174,7 +184,10 @@ def create_app(data_dir=None,detector=None):
         response=await call_next(request)
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
-        response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        csp="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        if host.split(':')[0] in ('localhost','127.0.0.1'):
+            csp="default-src 'self'; script-src 'self' http://localhost:8400; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' http://localhost:8400; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        response.headers['Content-Security-Policy']=csp
         response.headers['Cache-Control']='no-store'
         return response
 
@@ -197,7 +210,8 @@ def create_app(data_dir=None,detector=None):
     @app.get('/api/status')
     def status():
         cfg=store.config()
-        return engine.status() | dict(version=VERSION,notifications_configured=notifications.configured,
+        current=engine.status()
+        return current | dict(training=training.active_status(store,current['active']),version=VERSION,notifications_configured=notifications.configured,
             notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'])
 
     @app.get('/api/devices')
@@ -235,7 +249,11 @@ def create_app(data_dir=None,detector=None):
 
     @app.post('/api/sessions',status_code=201)
     def start(body:SessionInput):
-        return engine.start(mode=body.mode)
+        return engine.start(mode=body.mode,training_seconds=body.training_seconds)
+
+    @app.get('/api/training')
+    def training_history():
+        return training.history(store)
 
     @app.post('/api/session/finish')
     def finish():
@@ -252,10 +270,14 @@ def create_app(data_dir=None,detector=None):
         return dict(ok=True)
 
     @app.get('/api/sessions')
-    def sessions():
+    def sessions(cards:bool=False):
         result=store.rows('SELECT id,start,end,status,source,mode,notes,finish_reason FROM sessions ORDER BY start DESC LIMIT 200')
         for s in result:
             s['summary']=store.summary(s['id'])
+            if cards and s['source']!='wav' and s['mode']!='calibration':
+                s['config']={'location':store.session(s['id'])['config'].get('location', '')}
+                s['intervals']=[{k:i[k] for k in ('start','end','kind')}
+                                for i in store.intervals(s['id']) if i['kind']!='quiet']
         return result
 
     @app.get('/api/sessions/{sid}')

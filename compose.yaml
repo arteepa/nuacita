@@ -2,7 +2,7 @@ name: nuacita
 services:
   app:
     build: .
-    image: nuacita:0.2.0
+    image: nuacita:0.3.0
     restart: unless-stopped
     init: true
     ports:
