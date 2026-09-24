@@ -5,7 +5,7 @@ import pytest
 
 from app.notifications import Notifications
 from app.store import Store
-from app.training import active_status, history, plan
+from app.training import active_status, history, overview, plan, save_feedback
 
 
 def episode(store, session, offset, label='bark', review='nua', corrected=''):
@@ -147,3 +147,80 @@ def test_training_push_respects_notification_preferences(tmp_path):
     eid=episode(store,s,0)
     n.enqueue(eid,'bark',time.time(),s['config'])
     assert store.rows('SELECT * FROM notifications')==[]
+
+
+
+def practice(store, start, seconds, *, state='calm', sound=None, observed_seconds=None):
+    s=store.create_session('microphone','training',start,training_seconds=seconds)
+    duration=seconds if observed_seconds is None else observed_seconds
+    if sound is not None:
+        episode(store,s,sound,review='pending')
+    store.cover(s['id'],start,start+duration,'quiet')
+    store.finish(s['id'],start+duration)
+    if state is not None:
+        save_feedback(store,s['id'],state)
+    return s
+
+
+def test_proposals_advance_only_after_two_observed_calm_practices(tmp_path):
+    store=Store(tmp_path)
+    outing(store,100,73,review='pending')
+    first=practice(store,2000,58)
+    proposal=overview(store)['recommendations']
+    assert proposal['repeat_seconds']==58
+    assert proposal['calm_count']==1
+    assert not proposal['next_enabled']
+    second=practice(store,3000,58)
+    proposal=overview(store)['recommendations']
+    assert proposal['easy_seconds']==43
+    assert proposal['next_seconds']==64
+    assert proposal['recommended_seconds']==64
+    assert proposal['next_enabled']
+    assert plan(store)['target_seconds']==64
+    practice(store,4000,43)
+    assert overview(store)['recommendations']['recommended_seconds']==64
+    practice(store,5000,64)
+    proposal=overview(store)['recommendations']
+    assert proposal['repeat_seconds']==64
+    assert proposal['calm_count']==1
+    assert proposal['recommended_seconds']==64
+    assert store.session(first['id'])['config']['training_plan']['target_seconds']==58
+    assert store.session(second['id'])['config']['training_plan']['target_seconds']==58
+
+
+def test_unreviewed_sound_and_short_practice_do_not_advance(tmp_path):
+    store=Store(tmp_path)
+    first=practice(store,100,10,sound=3)
+    assert overview(store)['recommendations']['calm_count']==0
+    with store.tx() as db:
+        db.execute("UPDATE episodes SET review='other' WHERE session_id=?",(first['id'],))
+    assert overview(store)['recommendations']['calm_count']==1
+    practice(store,200,10,observed_seconds=7)
+    assert overview(store)['recommendations']['calm_count']==0
+    practice(store,300,10,state=None)
+    assert overview(store)['recommendations']['latest_feedback'] is None
+    assert not overview(store)['recommendations']['next_enabled']
+
+
+def test_distress_reduces_level_and_feedback_can_be_corrected(tmp_path):
+    store=Store(tmp_path)
+    outing(store,100,73)
+    practice(store,2000,58)
+    practice(store,3000,58)
+    s=practice(store,4000,64,state='distress')
+    proposal=overview(store)['recommendations']
+    assert proposal['recommended_seconds']==32
+    assert not proposal['next_enabled']
+    save_feedback(store,s['id'],'calm')
+    proposal=overview(store)['recommendations']
+    assert proposal['recommended_seconds']==64
+    assert proposal['calm_count']==1
+
+
+def test_feedback_requires_completed_training(tmp_path):
+    store=Store(tmp_path)
+    s=store.create_session('microphone','training',100)
+    with pytest.raises(ValueError):
+        save_feedback(store,s['id'],'calm')
+    with pytest.raises(LookupError):
+        save_feedback(store,'missing','calm')

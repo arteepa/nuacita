@@ -391,3 +391,19 @@ def test_history_cards_match_session_detail(tmp_path):
     assert card['intervals']==[{k:i[k] for k in ('start','end','kind')}
                                for i in detail['intervals'] if i['kind']!='quiet']
     assert {i['kind'] for i in card['intervals']}=={'detected','unknown'}
+
+
+
+def test_training_feedback_endpoint_requires_finished_practice(client):
+    missing=client.put('/api/training/missing/feedback',json={'state':'calm'})
+    assert missing.status_code==404
+    invalid=client.put('/api/training/missing/feedback',json={'state':'happy'})
+    assert invalid.status_code==422
+    started=client.post('/api/sessions',json={'mode':'training','training_seconds':5})
+    assert started.status_code==201
+    sid=started.json()['id']
+    assert client.put(f'/api/training/{sid}/feedback',json={'state':'calm'}).status_code==409
+    client.post('/api/session/finish')
+    saved=client.put(f'/api/training/{sid}/feedback',json={'state':'unobserved'})
+    assert saved.status_code==200
+    assert saved.json()['recommendations']['latest_feedback']=='unobserved'

@@ -84,6 +84,10 @@ class NotesInput(BaseModel):
     notes: str=Field(max_length=4000)
 
 
+class TrainingFeedbackInput(BaseModel):
+    state: Literal['calm','distress','unobserved']
+
+
 class PushKeysInput(BaseModel):
     p256dh: str=Field(min_length=80,max_length=100,pattern=r'^[A-Za-z0-9_-]+={0,2}$')
     auth: str=Field(min_length=20,max_length=32,pattern=r'^[A-Za-z0-9_-]+={0,2}$')
@@ -253,7 +257,14 @@ def create_app(data_dir=None,detector=None):
 
     @app.get('/api/training')
     def training_history():
-        return training.history(store)
+        return training.overview(store)
+
+    @app.put('/api/training/{sid}/feedback')
+    def training_feedback(sid:str, body:TrainingFeedbackInput):
+        try:
+            return training.save_feedback(store, sid, body.state)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
 
     @app.post('/api/session/finish')
     def finish():

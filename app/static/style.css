@@ -73,7 +73,7 @@ main { min-height: 0; }
 .training-proposals button span, .training-proposals button strong { display: block; }
 .training-proposals button span { font-size: .7rem; color: var(--muted); }
 .training-proposals button strong { margin-top: 3px; font-size: .875rem; font-variant-numeric: tabular-nums; }
-.training-proposals button[aria-pressed="true"], .training-feedback-actions button[aria-pressed="true"] { border-color: var(--forest); background: var(--surface); }
+.training-proposals button[aria-pressed="true"], .training-feedback-actions button[aria-pressed="true"] { border-color: var(--forest); background: var(--tint); }
 .training-proposals button:disabled { opacity: .5; cursor: not-allowed; }
 .training-feedback { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
 .training-feedback h3 { font-size: 1rem; margin: 0 0 6px; }

@@ -96,3 +96,7 @@ Salud Docker `healthy`, modelo listo y HTTP 200 para portada, `/healthz`, `/api/
 ## Avisos de ausencia, 2026-09-24
 
 47 pruebas en el contenedor aislado: primer aviso, espera de 30 minutos basada en el envío aceptado, nueva detección como condición para avisar otra vez, porcentaje del audio analizado, aviso de audio incompleto y política independiente para entrenamientos. JavaScript pasa la revisión sintáctica. Servicio saludable y modelo listo tras aplicar; HTTPS privado responde 200. No se enviaron avisos reales ni se grabó audio durante la verificación.
+
+## Progresión de entrenamiento, 2026-09-24
+
+52 pruebas pasan en `./scripts/test_on_pi.sh`, incluidas progresión tras dos prácticas tranquilas, bloqueo por sonido sin revisar o retorno temprano, reducción por inquietud, corrección de respuesta y validación del endpoint. JavaScript pasó `node --check`. La vista se comprobó en navegador de escritorio y tamaño de iPhone; selección de Fácil y Repetir, Siguiente paso bloqueado. No se inició una práctica real ni se probó la progresión con observaciones nuevas de Nua.

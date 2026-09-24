@@ -68,6 +68,10 @@ class Store:
           id INTEGER PRIMARY KEY, session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
           at REAL NOT NULL, kind TEXT NOT NULL, details TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS quality_session ON quality(session_id,at);
+        CREATE TABLE IF NOT EXISTS training_feedback(
+          session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+          state TEXT NOT NULL CHECK(state IN ('calm','distress','unobserved')),
+          recorded_at REAL NOT NULL);
         """)
         self.db.commit()
 
