@@ -48,7 +48,7 @@ select { padding-right: 26px; }
 .nav a[aria-current=page] svg { stroke-width: 2.2; }
 @media (max-width: 699px) {
   #view-bitacora { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
-  #start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(63px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); }
+  #start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); }
   #view-bitacora #start { width: 100%; max-width: 540px; margin-inline: auto; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
 }
 main { min-height: 0; }
