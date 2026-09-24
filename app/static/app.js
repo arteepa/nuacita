@@ -453,7 +453,6 @@ function renderDetail(data) {
           playbackFailed=true;
           if(!saveFailed && nextArticle.isConnected && currentView()==='calibracion') message('Toca reproducir el siguiente sonido para continuar.');
         });
-        nextAudio.focus({preventScroll:true});
       } catch {
         playbackFailed=true;
       }
@@ -464,7 +463,6 @@ function renderDetail(data) {
       saveFailed=true;
       nextAudio?.pause();
       button.textContent=label;
-      currentArticle?.scrollIntoView({block:'start'});
       button.focus({preventScroll:true});
       throw error;
     }
@@ -477,7 +475,6 @@ function renderDetail(data) {
       const cached=sessions.find(session=>session.id===reviewedSession);
       if(cached) cached.summary.reviewed=Math.min(cached.summary.episodes,cached.summary.reviewed+1);
       renderCalibrationSummary();
-      nextArticle.scrollIntoView({block:'start',behavior:'smooth'});
       await poll();
       message(playbackFailed?'Marcado como Nua. Toca reproducir el siguiente sonido.':'Marcado como Nua. Reproduciendo el siguiente sonido.');
     } else {
