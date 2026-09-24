@@ -129,7 +129,7 @@ def test_training_push_bypasses_grouping_and_cancels_after_return(tmp_path,monke
     n.run_once()
     assert len(sent)==2
     assert sent[0]['title']=='Regresa con calma'
-    assert 'antes de que ladre' in sent[0]['body']
+    assert sent[0]['body']=='Posible vocalización. Vuelve con calma y acorta la próxima práctica.'
     assert sent[0]['url']==f"/#entrenamiento?session={s['id']}"
     third=episode(store,s,.2)
     n.enqueue(third,'bark',time.time(),s['config'])

@@ -175,7 +175,7 @@ class Notifications:
         if row.get('mode') == 'training':
             return {
                 'title': 'Regresa con calma',
-                'body': f'Posible {label} durante la práctica. Lo ideal es volver antes de que ladre. La próxima salida debe ser más breve.',
+                'body': 'Posible vocalización. Vuelve con calma y acorta la próxima práctica.',
                 'tag': f"nua-training-{row['session_id']}",
                 'url': f"/#entrenamiento?session={row['session_id']}",
                 'timestamp': int(row['episode_start']*1000),
