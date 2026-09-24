@@ -47,9 +47,9 @@ select { padding-right: 26px; }
 .nav a[aria-current=page] { color: var(--forest); font-weight: 700; }
 .nav a[aria-current=page] svg { stroke-width: 2.2; }
 @media (max-width: 699px) {
-  #view-bitacora { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
-  #start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  #view-bitacora #start { width: 100%; max-width: 540px; margin-inline: auto; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
+  #view-bitacora, #view-entrenamiento { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  #start-controls, #training-start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #view-bitacora #start, #view-entrenamiento #training-start { width: 100%; max-width: 540px; margin: 0 auto; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
 }
 main { min-height: 0; }
 .view { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -84,7 +84,7 @@ main { min-height: 0; }
 .session-clock { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; font-size: .8125rem; color: var(--muted); }
 .session-operation { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .elapsed { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-#start-controls { display: grid; grid-template-columns: 1fr; }
+#start-controls, #training-start-controls { display: grid; grid-template-columns: 1fr; }
 #active-controls { display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 16px; border: 1px solid transparent; border-radius: 8px; font-size: .875rem; font-weight: 600; text-decoration: none; transition: background 160ms ease-out; }
 .primary { background: var(--forest); color: var(--accent-ink); }
