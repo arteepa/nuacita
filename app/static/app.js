@@ -436,19 +436,55 @@ function renderDetail(data) {
       author:draft?.author ?? episode?.author ?? '',
       pinned:draft?.pinned ?? Boolean(episode?.pinned),
     };
+    const currentArticle=button.closest('.episode');
+    let nextArticle=currentArticle?.nextElementSibling;
+    while(nextArticle?.classList.contains('episode') && !nextArticle.querySelector('audio')) nextArticle=nextArticle.nextElementSibling;
+    if(!nextArticle?.classList.contains('episode')) nextArticle=null;
+    const nextAudio=nextArticle?.querySelector('audio');
+    const reviewedSession=selected;
     const label=button.textContent;
     button.textContent='Confirmando…';
+    let playbackFailed=false,saveFailed=false;
+    if(nextAudio) {
+      $$('#session-detail audio').forEach(audio=>audio.pause());
+      // Call play inside the tap handler: iPhone Safari can reject it after an awaited request.
+      try {
+        nextAudio.play().catch(()=>{
+          playbackFailed=true;
+          if(!saveFailed && nextArticle.isConnected && currentView()==='calibracion') message('Toca reproducir el siguiente sonido para continuar.');
+        });
+        nextAudio.focus({preventScroll:true});
+      } catch {
+        playbackFailed=true;
+      }
+    }
     try {
       await api(`/api/episodes/${button.dataset.quickReview}/review`,{method:'PUT',body:JSON.stringify(values)});
     } catch (error) {
+      saveFailed=true;
+      nextAudio?.pause();
       button.textContent=label;
+      currentArticle?.scrollIntoView({block:'start'});
+      button.focus({preventScroll:true});
       throw error;
     }
     reviewDrafts.delete(button.dataset.quickReview);
     detailSignature='';
-    await poll();
-    await loadDetail(true);
-    message('Marcado como Nua. El sonido sigue disponible en el detalle de la sesión.');
+    if(nextArticle?.isConnected && currentView()==='calibracion' && selected===reviewedSession) {
+      currentArticle.remove();
+      const remaining=$$('#calibration-detail .episode').length;
+      $('#calibration-detail .episode-title .muted').textContent=`${remaining} ${remaining===1?'sonido':'sonidos'}`;
+      const cached=sessions.find(session=>session.id===reviewedSession);
+      if(cached) cached.summary.reviewed=Math.min(cached.summary.episodes,cached.summary.reviewed+1);
+      renderCalibrationSummary();
+      nextArticle.scrollIntoView({block:'start',behavior:'smooth'});
+      await poll();
+      message(playbackFailed?'Marcado como Nua. Toca reproducir el siguiente sonido.':'Marcado como Nua. Reproduciendo el siguiente sonido.');
+    } else {
+      await poll();
+      await loadDetail(true);
+      message(selected && selected!==reviewedSession?'Marcado como Nua. La siguiente salida está lista; toca reproducir su primer sonido.':'Marcado como Nua. No hay otro clip disponible en esta salida.');
+    }
   }));
   renderTimeline($('#session-detail'),data);
   const linkedEpisode=routeState().params.get('episode');
