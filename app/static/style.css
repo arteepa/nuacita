@@ -48,6 +48,8 @@ select { padding-right: 26px; }
 .nav a[aria-current=page] svg { stroke-width: 2.2; }
 @media (max-width: 699px) {
   #view-bitacora, #view-entrenamiento { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  #view-bitacora .session-panel.is-compact + .home-history { margin-top: 4px; }
+  #view-bitacora .home-history .session-list { margin-top: 4px; }
   #start-controls, #training-start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   #view-bitacora #start, #view-entrenamiento #training-start { width: 100%; max-width: 540px; margin: 0 auto; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
 }
