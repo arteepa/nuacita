@@ -59,7 +59,7 @@ main { min-height: 0; }
 .session-panel { padding: 20px; border-radius: 14px; background: var(--white); }
 #view-bitacora .session-panel.is-compact { padding: 0; border-radius: 0; background: transparent; }
 #view-bitacora .session-panel.is-compact #start { width: 100%; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
-#view-entrenamiento .page-heading { margin-bottom: 8px; }
+#view-entrenamiento .page-heading { margin-bottom: 4px; }
 #view-entrenamiento .training-panel { padding: 12px; }
 .training-reference { margin: 0; }
 .training-reference > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
@@ -69,6 +69,7 @@ main { min-height: 0; }
 .training-sample { margin-top: 6px; }
 .training-proposals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .training-proposals button, .training-feedback-actions button { border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); padding: 10px 6px; min-height: 52px; cursor: pointer; }
+.training-proposals button { min-height: 48px; }
 .training-proposals button span, .training-proposals button strong { display: block; }
 .training-proposals button span { font-size: .7rem; color: var(--muted); }
 .training-proposals button strong { margin-top: 3px; font-size: .875rem; font-variant-numeric: tabular-nums; }
@@ -80,18 +81,21 @@ main { min-height: 0; }
 .training-feedback-actions button { font-size: .75rem; font-weight: 600; line-height: 1.2; }
 .training-feedback .text-link { font-size: .8125rem; }
 
-#training-form { margin-top: 12px; }
+#training-form { margin-top: 8px; }
 .training-duration-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .training-duration-field { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--muted); font-size: .8125rem; }
 #training-seconds { width: 88px; margin-top: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.training-suggestion { margin: 0; white-space: nowrap; }
+.training-suggestion { margin-top: 4px; white-space: normal; }
+.training-adjust > summary { min-height: 32px; padding: 6px 0; color: var(--forest); font-size: .75rem; }
+.training-adjust[open] { padding-bottom: 10px; }
+.training-adjust .training-duration-heading { display: block; margin-top: 6px; }
 .training-push-status { margin-top: 12px; }
 .training-panel .button { width: 100%; margin-top: 12px; }
 .training-timer { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 8px; }
 .training-alert { padding: 16px; margin-bottom: 16px; background: var(--error-surface); border: 1px solid var(--error-line); border-radius: 14px; color: var(--error-ink); }
 .training-alert p { font-size: .8125rem; margin-top: 6px; }
 .training-alert .text-link { color: inherit; }
-.training-tips { margin-top: 8px; border-bottom: 1px solid var(--line); }
+.training-tips { margin-top: 4px; border-bottom: 1px solid var(--line); }
 .training-tips > summary { font-size: .8125rem; font-weight: 600; }
 .training-tips-body { padding-bottom: 14px; }
 .training-tips-body > .hint:first-child { margin-top: 4px; }
@@ -99,7 +103,7 @@ main { min-height: 0; }
 .training-learn-more { margin-top: 8px; }
 .training-guide { padding-left: 20px; font-size: .875rem; line-height: 1.6; color: var(--muted); }
 .training-guide li + li { margin-top: 12px; }
-.training-history { margin-top: 12px; }
+.training-history { margin-top: 8px; }
 .state-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--forest); flex-shrink: 0; }
 .state-dot.unknown { background: var(--unknown); }
 .state-dot.paused { background: var(--pause); }

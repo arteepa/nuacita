@@ -48,28 +48,20 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
         <button type="button" data-training-choice="repeat"><span>Repetir</span><strong>—</strong></button>
         <button type="button" data-training-choice="next"><span>Siguiente paso</span><strong>—</strong></button>
       </div>
-      <div id="training-adjust" class="training-adjust">
-        <div class="training-duration-heading"><label for="training-seconds">Volver a los</label><p id="training-suggestion" class="training-suggestion"></p></div>
+      <details id="training-adjust" class="training-adjust">
+        <summary>Ajustar segundos</summary>
+        <div class="training-duration-heading"><label for="training-seconds">Volver a los</label></div>
         <div class="training-duration-field"><input id="training-seconds" type="number" min="1" max="3600" step="1" inputmode="numeric" required><span>segundos</span></div>
-      </div>
+      </details>
       <div id="training-start-controls"><button id="training-start" class="button primary" disabled>Iniciar Entrenamiento</button></div>
     </form>
     <div id="training-live" hidden><p id="training-timer" class="training-timer"></p><p id="training-live-help" class="hint"></p><button id="training-finish" class="button primary">Regresamos</button></div>
-    <section id="training-feedback" class="training-feedback" aria-labelledby="training-feedback-heading" hidden>
-      <h3 id="training-feedback-heading">¿Cómo estuvo Nua?</h3>
-      <p id="training-feedback-status" class="hint">Tu observación ayuda a elegir la próxima duración.</p>
-      <div class="training-feedback-actions" role="group" aria-label="Resultado de la última práctica">
-        <button type="button" data-training-feedback="calm">Tranquila</button>
-        <button type="button" data-training-feedback="distress">Vi inquietud</button>
-        <button type="button" data-training-feedback="unobserved">No pude observarla</button>
-      </div>
-      <a id="training-review-link" class="text-link" href="#historial">Revisar sonidos de esta práctica</a>
-    </section>
     <p id="training-blocked" class="hint" hidden></p>
   </section>
   <details class="training-tips">
     <summary>Consejos y guía</summary>
     <div class="training-tips-body">
+      <p id="training-suggestion" class="training-suggestion" role="status"></p>
       <p class="hint">El promedio no es un tiempo seguro. Observa la cámara y vuelve antes si Nua se inquieta, aunque esté callada.</p>
       <details class="setting-group"><summary>Cómo elegimos el tiempo</summary><p id="training-reference-detail" class="hint"></p><p class="hint">Revisamos las últimas 20 salidas terminadas, incluidas las prácticas, con el mismo micrófono, ubicación y sensibilidad. El promedio usa el primer ladrido de cada sesión, con sus correcciones; las detecciones pendientes se indican como provisionales. Una salida sin ladridos no cuenta como cero.</p><p class="hint">El primer tiempo toma un margen del 20% antes del sonido más temprano. Después ofrecemos Fácil, Repetir y Siguiente paso. Tras dos prácticas completas que observaste tranquilas, el siguiente paso sube cerca del 10% (máximo 30 segundos). Si ves inquietud, acortamos; si no pudiste observarla, faltó audio o hay sonidos sin revisar, mantenemos el tiempo. Estos números son reglas orientativas de la app, no una pauta clínica.</p><p id="training-exclusions" class="hint"></p></details>
       <details class="setting-group"><summary>Cómo aumentar su tolerancia</summary><ol class="training-guide"><li>Empieza cuando esté cómoda. Si los preparativos ya la inquietan, practícalos sin salir.</li><li>Haz una salida corta, observa la cámara y vuelve antes del ladrido o de otras señales de malestar.</li><li>Repite tiempos cómodos. Amplía poco según lo observado, sin buscar un récord en cada salida.</li><li>Si ladra o aúlla, regresa con calma. No esperes a que se calle; acorta la siguiente práctica y evita castigos.</li></ol><p class="hint">Si incluso separaciones mínimas le cuestan, busca un veterinario con experiencia en conducta.</p></details>
@@ -82,6 +74,16 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <section class="training-history" aria-labelledby="training-history-heading">
     <div class="section-title"><h2 id="training-history-heading">Historial de entrenamientos</h2></div>
     <div id="training-list" class="session-list"><p class="muted">Cargando…</p></div>
+    <section id="training-feedback" class="training-feedback" aria-labelledby="training-feedback-heading" hidden>
+      <h3 id="training-feedback-heading">¿Cómo estuvo Nua?</h3>
+      <p id="training-feedback-status" class="hint">Tu observación ayuda a elegir la próxima duración.</p>
+      <div class="training-feedback-actions" role="group" aria-label="Resultado de la última práctica">
+        <button type="button" data-training-feedback="calm">Tranquila</button>
+        <button type="button" data-training-feedback="distress">Vi inquietud</button>
+        <button type="button" data-training-feedback="unobserved">No pude observarla</button>
+      </div>
+      <a id="training-review-link" class="text-link" href="#historial">Revisar sonidos de esta práctica</a>
+    </section>
   </section>
 </section>
 <section id="view-historial" class="view" hidden>
