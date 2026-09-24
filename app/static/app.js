@@ -157,18 +157,37 @@ function renderTraining() {
   const target=practice?.config?.training_plan?.target_seconds;
   const elapsed=practice?Math.max(0,state.server_time-practice.start+(Date.now()-statusReceivedAt)/1000):0;
   const sound=practice && state.training?.session_id===practice.id?state.training.first_sound:null;
-  const suggested=reference?.suggested_seconds;
+  const proposal=reference?.recommendations || trainingHistory?.recommendations;
+  const suggested=proposal?.recommended_seconds ?? reference?.suggested_seconds;
   $('#training-average').textContent=reference?.average_seconds==null?'Sin referencia':duration(reference.average_seconds);
-  $('#training-sample').textContent=reference?(reference.sample_count?`${reference.sample_count} ${reference.sample_count===1?'sesión con ladrido':'sesiones con ladrido'} · ${reference.confirmed_count} con primer ladrido confirmado como Nua${reference.confirmed_count<reference.sample_count?' · Promedio provisional':''}.`:'Aún no hay sesiones comparables con un primer ladrido.'):'No se pudo cargar la referencia. Comprueba la conexión.';
-  const signature=JSON.stringify(reference);
+  $('#training-sample').textContent=reference?(reference.sample_count?`${reference.sample_count} ${reference.sample_count===1?'sesión':'sesiones'} · ${reference.confirmed_count<reference.sample_count?'promedio provisional':'primer ladrido confirmado'}`:'Sin sesiones comparables'):'No se pudo cargar la referencia.';
+  $('#training-reference-detail').textContent=reference?(reference.sample_count?`${reference.sample_count} ${reference.sample_count===1?'sesión con ladrido':'sesiones con ladrido'} · ${reference.confirmed_count} con primer ladrido confirmado como Nua.`:'Aún no hay sesiones comparables con un primer ladrido.'):'No se pudo cargar la referencia. Comprueba la conexión.';
+  const signature=JSON.stringify(proposal || reference);
+  const maximum=proposal?.max_seconds ?? suggested ?? 0;
   if(reference && signature!==trainingSignature) {
     trainingSignature=signature;
     const input=$('#training-seconds');
-    input.max=Math.max(1,suggested);
-    if(!trainingEdited) input.value=Math.max(1,suggested);
+    input.max=Math.max(1,maximum);
+    if(!trainingEdited || Number(input.value)>maximum) {input.value=Math.max(1,suggested);trainingEdited=false;}
   }
   const chosen=Number($('#training-seconds').value);
-  $('#training-suggestion').textContent=suggested===0?'Practica los preparativos sin salir.':reference?`Planea volver a los ${duration(chosen || suggested)}${reference.earliest_sound_seconds==null?' · punto de partida orientativo':''}.`:'';
+  $$('#training-proposals [data-training-choice]').forEach(button=>{
+    const kind=button.dataset.trainingChoice;
+    const seconds=kind==='easy'?proposal?.easy_seconds:kind==='repeat'?proposal?.repeat_seconds:proposal?.next_seconds;
+    button.querySelector('strong').textContent=seconds?duration(seconds):'—';
+    button.disabled=!proposal || !seconds || (kind==='next'&&!proposal.next_enabled);
+    button.setAttribute('aria-pressed',String(!!seconds && chosen===seconds && !button.disabled));
+  });
+  $('#training-proposals').hidden=suggested===0;
+  $('#training-suggestion').textContent=suggested===0?'Practica los preparativos sin salir.':proposal?.reason || '';
+  $('#training-reference-block').hidden=!!active;
+  const feedbackSession=proposal?.latest_session_id;
+  $('#training-feedback').hidden=!!active || !feedbackSession;
+  if(feedbackSession) {
+    $('#training-review-link').href=`#historial?session=${encodeURIComponent(feedbackSession)}`;
+    $('#training-feedback-status').textContent=proposal.latest_feedback?'Respuesta guardada. Puedes corregirla; la próxima propuesta se actualizará.':'Tu observación ayuda a elegir la próxima duración.';
+    $$('#training-feedback [data-training-feedback]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.trainingFeedback===proposal.latest_feedback)));
+  }
   $('#training-form').hidden=!!active;
   $('#training-live').hidden=!practice;
   $('#training-start').disabled=stale || !state?.model_ready || !reference || suggested<1 || !!active;
@@ -177,7 +196,7 @@ function renderTraining() {
   $('#practice-heading').textContent=practice?'Práctica en curso':'Prepara una salida breve';
   let blocked=active&&!practice?'Hay otra sesión en curso. Termínala en Ausencias antes de entrenar.':!state?.model_ready?'El detector no está disponible. Revisa Ajustes → Probar audio.':stale?'Sin conexión: no podemos confirmar la captura.':suggested===0?'La vocalización más temprana fue inmediata. Revisa el episodio antes de planear una ausencia.':'';
   $('#training-blocked').hidden=!blocked; $('#training-blocked').textContent=blocked;
-  $('#training-push').textContent=state?.notifications_enabled?'Avisos de vocalización habilitados para los iPhone registrados. El contador de regreso se muestra aquí; no envía una notificación por tiempo.':'La alerta se mostrará en la app. Para recibirla con la pantalla bloqueada, valida el detector y activa los avisos al iPhone en Ajustes.';
+  $('#training-push').textContent=state?.notifications_enabled?'Avisos de vocalización en iPhone registrados.':'Avisos de vocalización sólo en la app.';
   $('#training-push-link').hidden=!!state?.notifications_enabled;
   if(practice) {
     $('#training-timer').textContent=stale?'Tiempo sin actualizar':target==null?`${duration(elapsed)} fuera`:elapsed>=target?'Es momento de volver':`Vuelve en ${duration(Math.ceil(target-elapsed))}`;
@@ -592,6 +611,13 @@ $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),a
   message(body.calibrated&&!result.calibrated?'Ajustes guardados. El cambio de captura requiere volver a validar el detector.':'Ajustes guardados.');
 });};
 $('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'absence'})});await poll();});
+$$('#training-proposals [data-training-choice]').forEach(button=>button.onclick=()=>{
+  const proposal=trainingHistory?.recommendations;
+  const kind=button.dataset.trainingChoice;
+  const seconds=kind==='easy'?proposal?.easy_seconds:kind==='repeat'?proposal?.repeat_seconds:proposal?.next_seconds;
+  if(!seconds || (kind==='next'&&!proposal?.next_enabled)) return;
+  $('#training-seconds').value=seconds;trainingEdited=true;renderTraining();
+});
 $('#training-seconds').oninput=()=>{trainingEdited=true;renderTraining();};
 $('#training-form').onsubmit=e=>{e.preventDefault();action($('#training-start'),async()=>{
   await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'training',training_seconds:Number($('#training-seconds').value)})});
@@ -599,8 +625,17 @@ $('#training-form').onsubmit=e=>{e.preventDefault();action($('#training-start'),
 });};
 $('#training-finish').onclick=()=>action($('#training-finish'),async()=>{
   await api('/api/session/finish',{method:'POST'});trainingEdited=false;trainingSignature='';await poll();
-  message('Práctica terminada. Revisa los sonidos y anota lo que viste en la cámara.');
+  message('Práctica terminada. Cuenta cómo estuvo Nua para preparar la siguiente salida.');
 });
+$$('#training-feedback [data-training-feedback]').forEach(button=>button.onclick=()=>action(button,async()=>{
+  const sid=trainingHistory?.recommendations?.latest_session_id;
+  if(!sid) return;
+  trainingHistory=await api(`/api/training/${encodeURIComponent(sid)}/feedback`,{
+    method:'PUT',body:JSON.stringify({state:button.dataset.trainingFeedback})
+  });
+  trainingSignature='';trainingEdited=false;renderTraining();
+  message('Observación guardada. La próxima propuesta está actualizada.');
+}));
 $('#finish').onclick=()=>action($('#finish'),async()=>{const result=await api('/api/session/finish',{method:'POST'});selected=result.id;await poll();await loadDetail(true);message('Sesión terminada. El resumen está listo.');});
 $('#pause').onclick=()=>action($('#pause'),async()=>{await api(`/api/session/${state.active.status==='paused'?'resume':'pause'}`,{method:'POST'});await poll();});
 $('#back-history').onclick=()=>{historyReturnFocus={view:$('#back-history').hash.slice(1),id:selected};};
