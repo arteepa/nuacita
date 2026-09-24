@@ -88,7 +88,7 @@ function renderCalibrationSummary() {
   const pending=pendingCalibrationSessions();
   const count=pending.reduce((total,s)=>total+s.summary.episodes-s.summary.reviewed,0);
   $('#calibration-count').textContent=String(count);
-  const totalText=count?`${count} ${count===1?'sonido pendiente':'sonidos pendientes'} de catalogar. Revisa primero el primer sonido de cada grupo separado por más de 10 minutos.`:'No hay sonidos pendientes de catalogar.';
+  const totalText=count?`${count} ${count===1?'sonido pendiente':'sonidos pendientes'} de catalogar. Los inicios de grupo aún sin revisar aparecen primero.`:'No hay sonidos pendientes de catalogar.';
   if($('#calibration-total').textContent!==totalText) $('#calibration-total').textContent=totalText;
   const label=$('#calibration-session-label');
   label.hidden=!pending.length;
@@ -398,10 +398,11 @@ function renderDetail(data) {
   const listedEpisodes=calibration?eps.filter(e=>e.review==='pending'):eps;
   const episodeCount=listedEpisodes.length;
   const chronological=[...eps].filter(e=>e.label!=='sample').sort((a,b)=>a.start-b.start);
-  const groupFor=new Map();let group=0,lastEnd=-Infinity;
-  chronological.forEach(e=>{if(e.start-lastEnd>600) group++;groupFor.set(e.id,group);lastEnd=Math.max(lastEnd,e.end);});
-  const priorityIds=new Set();const represented=new Set();
-  chronological.filter(e=>e.review==='pending').forEach(e=>{const key=groupFor.get(e.id);if(!represented.has(key)){priorityIds.add(e.id);represented.add(key);}});
+  const priorityIds=new Set();let lastEnd=-Infinity;
+  chronological.forEach(e=>{
+    if(e.start-lastEnd>600 && e.review==='pending') priorityIds.add(e.id);
+    lastEnd=Math.max(lastEnd,e.end);
+  });
   const emptyEpisodes='<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>';
   const orderedEpisodes=[...listedEpisodes].sort(calibration?(a,b)=>Number(priorityIds.has(b.id))-Number(priorityIds.has(a.id)) || a.start-b.start:(a,b)=>b.start-a.start);
   const episodeItems=orderedEpisodes.length?orderedEpisodes.map(e=>{
