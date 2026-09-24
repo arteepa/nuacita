@@ -61,7 +61,7 @@ async function action(button, work) {
 }
 function routeState() {
   const [candidate,query='']=location.hash.slice(1).split('?');
-  const name=['bitacora','entrenamiento','historial','probar','ajustes'].includes(candidate)?candidate:'bitacora';
+  const name=['bitacora','entrenamiento','historial','probar','ajustes','calibracion'].includes(candidate)?candidate:'bitacora';
   return {name,params:new URLSearchParams(query)};
 }
 function currentView() {
@@ -73,17 +73,31 @@ function announceConnection(stale) {
   lastConnectionProblem=stale;
   if(stale || !firstUpdate) $('#connection-announcement').textContent=stale?'Sin conexión con la Raspberry.':'Conexión con la Raspberry restablecida.';
 }
-function calibrationSession() {
-  return state?.active?.id || sessions.find(s=>s.source!=='wav' && s.mode!=='calibration')?.id || null;
+function pendingCalibrationSessions() {
+  return sessions.filter(s=>s.source!=='wav' && s.mode!=='calibration' && s.summary.episodes>s.summary.reviewed);
 }
 function syncCalibration() {
-  const sid=calibrationSession();
-  if(sid) {
-    if(selected!==sid) {selected=sid;detailSignature='';}
-  } else {
-    selected=null;detail=null;detailSignature='';
-    $('#session-detail').innerHTML='<div class="empty"><p>Aún no hay salidas para revisar.</p></div>';
+  const pending=pendingCalibrationSessions();
+  if(!pending.some(s=>s.id===selected)) {
+    selected=pending[0]?.id || null;
+    detail=null;detailSignature='';
+    if(!selected) $('#session-detail').innerHTML='<div class="empty"><p>No hay sonidos pendientes de catalogar.</p></div>';
   }
+}
+function renderCalibrationSummary() {
+  const pending=pendingCalibrationSessions();
+  const count=pending.reduce((total,s)=>total+s.summary.episodes-s.summary.reviewed,0);
+  $('#calibration-count').textContent=String(count);
+  const totalText=count?`${count} ${count===1?'sonido pendiente':'sonidos pendientes'} de catalogar. Revisa primero el primer sonido de cada grupo separado por más de 10 minutos.`:'No hay sonidos pendientes de catalogar.';
+  if($('#calibration-total').textContent!==totalText) $('#calibration-total').textContent=totalText;
+  const label=$('#calibration-session-label');
+  label.hidden=!pending.length;
+  if(currentView()!=='calibracion') return;
+  syncCalibration();
+  const select=$('#calibration-session');
+  const options=pending.map(s=>`<option value="${esc(s.id)}">${sessionTitle(s)} · ${new Intl.DateTimeFormat('es-MX',{timeZone:timezone,day:'numeric',month:'short',year:'2-digit'}).format(new Date(s.start*1000))} · ${s.summary.episodes-s.summary.reviewed}</option>`).join('');
+  if(select.innerHTML!==options) select.innerHTML=options;
+  if(selected) select.value=selected;
 }
 function historyOrigin(session) {
   const training=session?.mode==='training';
@@ -99,12 +113,12 @@ function view() {
   if(linkedSession) {selected=linkedSession;detailSignature='';}
   window.scrollTo({top:0,behavior:'instant'});
   $$('.view').forEach(x=>x.hidden=x.id!==`view-${name}`);
-  $$('.nav a').forEach(x=>x.dataset.view===(name==='probar'?'ajustes':name==='historial'?'bitacora':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+  $$('.nav a').forEach(x=>x.dataset.view===(['probar','calibracion'].includes(name)?'ajustes':name==='historial'?'bitacora':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   if(name==='historial') historyOrigin(sessions.find(s=>s.id===linkedSession));
-  if(name==='ajustes' || name==='historial') {
-    $(name==='ajustes'?'#calibration-detail':'#history-detail').append($('#session-detail'));
+  if(name==='calibracion' || name==='historial') {
+    $(name==='calibracion'?'#calibration-detail':'#history-detail').append($('#session-detail'));
     detailSignature='';
-    if(name==='ajustes') syncCalibration();
+    if(name==='calibracion') renderCalibrationSummary();
     if(selected) $('#session-detail').innerHTML='<p class="muted" role="status">Cargando sesión…</p>';
     renderSessions();
     loadDetail(true).then(()=>{if(name==='historial' && currentView()===name) $('#session-detail').focus({preventScroll:true});}).catch(e=>{if(currentView()===name) $('#session-detail').innerHTML='<p class="inline-error">No se pudo cargar la sesión. Vuelve a abrirla para intentarlo otra vez.</p>';message(e.message,true);});
@@ -345,6 +359,7 @@ function sessionDetailSummary(data) {
 function renderTimeline(container, data) {
   const {session:s,summary:m,intervals}=data;
   const bar=container.querySelector('.timeline');
+  if(!bar) return;
   bar.replaceChildren();
   const timelineSeconds=Math.max(m.total,Number.EPSILON);
   intervals.filter(i=>i.kind!=='quiet').forEach(i=>{
@@ -364,20 +379,26 @@ function renderDetail(data) {
   detail=data;
   const {session:s,summary:m,episodes:eps,intervals}=data;
   if(currentView()==='historial') historyOrigin(s);
-  const calibration=currentView()==='ajustes';
+  const calibration=currentView()==='calibracion';
   const listedEpisodes=calibration?eps.filter(e=>e.review==='pending'):eps;
   const episodeCount=listedEpisodes.length;
+  const chronological=[...eps].filter(e=>e.label!=='sample').sort((a,b)=>a.start-b.start);
+  const groupFor=new Map();let group=0,lastEnd=-Infinity;
+  chronological.forEach(e=>{if(e.start-lastEnd>600) group++;groupFor.set(e.id,group);lastEnd=Math.max(lastEnd,e.end);});
+  const priorityIds=new Set();const represented=new Set();
+  chronological.filter(e=>e.review==='pending').forEach(e=>{const key=groupFor.get(e.id);if(!represented.has(key)){priorityIds.add(e.id);represented.add(key);}});
   const emptyEpisodes='<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>';
-  const episodeItems=listedEpisodes.length?[...listedEpisodes].sort((a,b)=>b.start-a.start).map(e=>{
+  const orderedEpisodes=[...listedEpisodes].sort(calibration?(a,b)=>Number(priorityIds.has(b.id))-Number(priorityIds.has(a.id)) || a.start-b.start:(a,b)=>b.start-a.start);
+  const episodeItems=orderedEpisodes.length?orderedEpisodes.map(e=>{
     const time=s.source==='wav'?'+'+duration(e.start-s.start):clock(e.start);
-    return `<article id="episode-${esc(e.id)}" class="episode" tabindex="-1"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3>${calibration?quickReviewButton(e):`<time>${time}</time>`}</div><p class="episode-duration">${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>clipPlayer(c,e,i,!calibration)).join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${!calibration&&e.notification?`<p>Aviso: ${esc(notificationText(e.notification))}</p>`:''}${reviewForm(e,{compact:calibration,time})}</article>`;
+    return `<article id="episode-${esc(e.id)}" class="episode" tabindex="-1"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3>${calibration?quickReviewButton(e):`<time>${time}</time>`}</div>${calibration&&priorityIds.has(e.id)?'<span class="calibration-priority">Revisar primero · inicio de grupo</span>':''}<p class="episode-duration">${calibration?time+' · ':''}${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>clipPlayer(c,e,i,!calibration)).join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${!calibration&&e.notification?`<p>Aviso: ${esc(notificationText(e.notification))}</p>`:''}${reviewForm(e,{compact:calibration,time})}</article>`;
   }).join(''):emptyEpisodes;
   const episodeSection=`
     <div class="section-title episode-title"><h2>${calibration?'Pendientes de catalogar':'Sonidos de la sesión'}</h2><span class="muted">${episodeCount} ${episodeCount===1?'sonido':'sonidos'}</span></div>
     <div class="episode-list">${calibration&&!episodeCount?'<div class="empty compact"><p>No hay sonidos pendientes de catalogar en esta sesión.</p></div>':episodeItems}</div>`;
   $('#session-detail').tabIndex=-1;
   $('#session-detail').innerHTML=`
-    ${sessionDetailSummary(data)}
+    ${calibration?'':sessionDetailSummary(data)}
     ${episodeSection}
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
     <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.mode==='training'?'cada episodio durante la práctica':s.config.notification_mode==='summary_30m'?'primero inmediato; después cada 30 min si hay actividad':s.config.notification_mode==='every_episode'?'cada episodio': 'agrupados cada '+(s.config.notification_group_seconds ?? 120)+' s'):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
@@ -425,6 +446,7 @@ function renderDetail(data) {
     }
     reviewDrafts.delete(button.dataset.quickReview);
     detailSignature='';
+    await poll();
     await loadDetail(true);
     message('Marcado como Nua. El sonido sigue disponible en el detalle de la sesión.');
   }));
@@ -442,8 +464,9 @@ function renderDetail(data) {
       await api(`/api/episodes/${form.dataset.eid}/review`,{method:'PUT',body:JSON.stringify(values)});
       const unchanged=JSON.stringify(reviewValues(form))===JSON.stringify(values);
       if(unchanged) reviewDrafts.delete(form.dataset.eid);
-      if(unchanged && values.review!=='pending' && currentView()==='ajustes') {
+      if(unchanged && values.review!=='pending' && currentView()==='calibracion') {
         detailSignature='';
+        await poll();
         await loadDetail(true);
         message('Revisión guardada. El sonido sigue disponible en el detalle de la sesión.');
         return;
@@ -472,7 +495,7 @@ function renderDetail(data) {
 }
 async function loadDetail(force=false) {
   const detailView=currentView();
-  if(!selected || !['ajustes','historial'].includes(detailView)) return;
+  if(!selected || !['calibracion','historial'].includes(detailView)) return;
   const sid=selected;
   const data=await api(`/api/sessions/${sid}`);
   if(sid!==selected || currentView()!==detailView) return;
@@ -487,13 +510,12 @@ async function poll() {
     const [next,list,reference]=await Promise.all([api('/api/status'),api('/api/sessions?cards=true'),api('/api/training')]);
     trainingHistory=reference;
     state=next; sessions=list;timezone=next.timezone; online=true;lastSuccess=Date.now();statusReceivedAt=Date.now();
-    if(next.active && next.active.id!==lastActive && currentView()!=='historial') {
+    if(next.active && next.active.id!==lastActive && !['historial','calibracion'].includes(currentView())) {
       selected=next.active.id;detailSignature='';
     }
     lastActive=next.active?.id||null;
-    if(currentView()==='ajustes') syncCalibration();
-    renderState();renderSessions();
-    if(selected && ['ajustes','historial'].includes(currentView())) await loadDetail();
+    renderState();renderSessions();renderCalibrationSummary();
+    if(selected && ['calibracion','historial'].includes(currentView())) await loadDetail();
   } catch(e) {online=false;renderState();renderTraining(); if(!state) {$('#state-title').textContent='Sin conexión';$('#state-reason').textContent=e.message;$('#state-reason').hidden=false;$('#session-context').hidden=false;$('#app-status').classList.add('offline');$('#state-dot').className='state-dot offline';announceConnection(true);$('#start').disabled=true;}}
   finally {busy=false;}
 }
@@ -601,6 +623,7 @@ async function loadSettings() {
   $('#save-settings').disabled=!!state?.active;
   $('#settings-result').textContent=state?.active?'Termina la sesión para modificar los ajustes.':'';
 }
+$('#calibration-session').onchange=()=>{selected=$('#calibration-session').value;detailSignature='';$('#session-detail').innerHTML='<p class="muted" role="status">Cargando sonidos…</p>';loadDetail(true).catch(e=>message(e.message,true));};
 $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),async()=>{
   const form=$('#settings-form'),body={};
   [...form.elements].filter(x=>x.name).forEach(x=>body[x.name]=x.type==='checkbox'?x.checked:x.type==='number'?Number(x.value):x.value);
