@@ -174,8 +174,9 @@ class Episodes:
             context = b''.join(self.ring)[-5*RATE*2:]
             if context:
                 self.active['writer'].append(context)
-            if self.notify:
-                self.notify(eid, label, start)
+            new_episode = (eid, label, start)
+        else:
+            new_episode = None
         if self.active:
             self.active['writer'].append(pcm)
             if hit:
@@ -186,6 +187,8 @@ class Episodes:
         self.store.cover(self.sid, start, end, 'detected' if hit else 'quiet')
         self.ring.append(pcm)
         self.last_end = end
+        if new_episode and self.notify:
+            self.notify(*new_episode)
         return hit, label, score
 
 

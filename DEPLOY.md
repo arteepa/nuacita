@@ -1,6 +1,6 @@
 # Despliegue de nuacita
 
-Versión de aplicación: 0.3.0 (Entrenamiento). Último despliegue: 2026-09-21 UTC.
+Versión de aplicación: 0.3.0 (Entrenamiento). Último despliegue: 2026-09-24 UTC.
 
 ## Destino y acceso
 
@@ -58,7 +58,7 @@ El endpoint y las claves públicas de cada suscripción se guardan en SQLite. El
 
 `WEBPUSH_SUBJECT` identifica al emisor VAPID y por defecto usa la dirección HTTPS privada vigente de Nua; si cambia el hostname, actualízalo en el archivo de entorno antes de crear nuevas suscripciones. No sustituyas ni elimines `webpush-vapid-private.pem`: al rotar esa clave, las instalaciones existentes deben activar los avisos de nuevo.
 
-Las alertas automáticas expiran a los 60 s, con máximo 3 intentos por dispositivo. En Ajustes se puede agrupar avisos durante un intervalo configurable (120 s por defecto) o recibir uno por cada episodio. Un timeout puede causar duplicados al reintentar. La caducidad también se transmite al servicio push. Sin internet siguen captura y análisis; no existe un observador remoto que avise de la desconexión de la Pi.
+Las alertas automáticas expiran a los 60 s, con máximo 3 intentos por dispositivo. En salidas reales se avisa inmediatamente por el primer episodio y después sólo por una nueva detección pasados 30 minutos; los avisos posteriores resumen episodios y porcentaje del audio analizado en ese bloque. Las prácticas siguen avisando por episodio. Un timeout puede causar duplicados al reintentar. La caducidad también se transmite al servicio push. Sin internet siguen captura y análisis; no existe un observador remoto que avise de la desconexión de la Pi.
 
 ## Actualizaciones y recuperación
 
@@ -85,3 +85,9 @@ Ver `docs/TESTING.md` para resultados y limitaciones. El iTalk-02 ya pasó calib
 Codex CLI 0.155.1 y tmux 3.5a instalados como herramientas del host; repositorio Git en `codex/piserver-direct` con historial previo conservado. Código `app/` montado de sólo lectura, contenedor recreado sin reconstruir la imagen ni reiniciar el host. 46 pruebas pasan en un contenedor temporal sin datos, secretos ni audio reales; dos avisos de deprecación previos. Las guardas del comando de aplicación bloquean una sesión activa y una iniciada durante la preparación.
 
 Salud Docker `healthy`, modelo listo y HTTP 200 para portada, `/healthz`, `/api/training` y archivos estáticos. Acceso HTTPS privado verificado desde Mac. Todas las filas de todas las tablas SQLite coinciden con la copia previa; clips y clave VAPID conservados. La copia consistente inicial quedó en Pi y Mac con el mismo SHA256 e integridad `ok`. No se inició captura ni se enviaron notificaciones. Ver `docs/DIRECT_EDIT.md` para operación y recuperación.
+
+## Avisos de ausencia, 2026-09-24 UTC
+
+Primer episodio con aviso inmediato. Los siguientes sólo generan uno cuando hay un episodio nuevo y han pasado al menos 30 minutos desde el último envío aceptado (o creado si aún está pendiente). El aviso resume el número de episodios de los últimos 30 minutos y el porcentaje de tiempo con detección entre el audio analizado; marca los bloques incompletos. Las prácticas conservan un aviso por episodio. Los controles antiguos de frecuencia se retiraron de Ajustes; las sesiones anteriores conservan su política histórica en el detalle.
+
+Se ejecutaron 47 pruebas en el contenedor aislado y la verificación sintáctica de JavaScript. Antes de recrear la app, apply_on_pi.py creó y verificó la copia SQLite `data/backups/before-apply-20260924T163655413367Z.db` (integridad ok). Docker quedó healthy, el modelo listo y HTTPS privado respondió 200. No se inició captura ni se envió un Push real; queda pendiente confirmar la entrega y el texto en un iPhone durante una salida real.

@@ -13,6 +13,7 @@ from pywebpush import WebPushException, webpush
 
 
 LOG = logging.getLogger('nua.notifications')
+ABSENCE_COOLDOWN_SECONDS = 30 * 60
 
 
 def _b64url(value):
@@ -101,17 +102,24 @@ class Notifications:
     def enqueue(self, eid, label, at, config):
         if not self.configured or not config['notifications'] or not config['calibrated']:
             return
+        episode = self.store.one(
+            'SELECT s.id session_id,s.mode FROM episodes e JOIN sessions s ON s.id=e.session_id WHERE e.id=?',
+            (eid,),
+        )
+        if not episode:
+            return
         now = time.time()
-        last = self.store.one(
-            """SELECT n.created FROM notifications n
-               JOIN episodes current ON current.id=?
-               JOIN episodes previous ON previous.id=n.episode_id AND previous.session_id=current.session_id
-               WHERE n.state IN ('pending','accepted','partial')
-               ORDER BY n.created DESC LIMIT 1""", (eid,))
-        episode = self.store.one('SELECT s.mode FROM episodes e JOIN sessions s ON s.id=e.session_id WHERE e.id=?', (eid,))
-        grouped = config.get('notification_mode', 'grouped') == 'grouped' and not (episode and episode['mode'] == 'training')
-        cooldown = config.get('notification_group_seconds', 120)
-        state = 'suppressed' if grouped and last and now-last['created'] < cooldown else 'pending'
+        state = 'pending'
+        if episode['mode'] == 'absence':
+            last = self.store.one(
+                """SELECT COALESCE(n.sent,n.created) anchor FROM notifications n
+                   JOIN episodes e ON e.id=n.episode_id
+                   WHERE e.session_id=? AND n.state IN ('pending','accepted','partial')
+                   ORDER BY anchor DESC LIMIT 1""",
+                (episode['session_id'],),
+            )
+            if last and now - last['anchor'] < ABSENCE_COOLDOWN_SECONDS:
+                state = 'suppressed'
         notification_id = uuid.uuid4().hex
         with self.store.tx() as db:
             inserted = db.execute(
@@ -120,10 +128,39 @@ class Notifications:
             ).rowcount
             if inserted and state == 'pending':
                 db.execute(
-                    '''INSERT INTO notification_deliveries(notification_id,subscription_id,state,next_try)
-                       SELECT ?,id,'pending',? FROM push_subscriptions WHERE disabled=0''',
+                    """INSERT INTO notification_deliveries(notification_id,subscription_id,state,next_try)
+                       SELECT ?,id,'pending',? FROM push_subscriptions WHERE disabled=0""",
                     (notification_id, now),
                 )
+
+    def _absence_summary(self, row):
+        end = row['notification_created']
+        session = self.store.one('SELECT start FROM sessions WHERE id=?', (row['session_id'],))
+        start = max(session['start'], end - ABSENCE_COOLDOWN_SECONDS)
+        episodes = self.store.one(
+            "SELECT COUNT(*) count FROM episodes WHERE session_id=? AND start>=? AND start<=? AND label!='sample'",
+            (row['session_id'], start, end),
+        )['count']
+        intervals = self.store.rows(
+            'SELECT start,end,kind FROM intervals WHERE session_id=? AND end>? AND start<?',
+            (row['session_id'], start, end),
+        )
+        analyzed = detected = 0.0
+        for interval in intervals:
+            seconds = max(0.0, min(interval['end'], end) - max(interval['start'], start))
+            if interval['kind'] in ('quiet', 'detected'):
+                analyzed += seconds
+                if interval['kind'] == 'detected':
+                    detected += seconds
+        count = f"{episodes} episodio{'s' if episodes != 1 else ''}"
+        if not analyzed:
+            return f'30 min: {count} · audio incompleto'
+        percent = 100 * detected / analyzed
+        amount = '<0,1' if 0 < percent < 0.05 else f'{percent:.1f}'.replace('.', ',')
+        body = f'30 min: {count} · {amount}% del audio'
+        if analyzed < 0.95 * (end - start):
+            body += ' · incompleto'
+        return body
 
     def _payload(self, row, test=False):
         if test:
@@ -143,9 +180,15 @@ class Notifications:
                 'url': f"/#entrenamiento?session={row['session_id']}",
                 'timestamp': int(row['episode_start']*1000),
             }
+        previous = self.store.one(
+            """SELECT 1 FROM notifications n JOIN episodes e ON e.id=n.episode_id
+               WHERE e.session_id=? AND n.id!=? AND n.state IN ('pending','accepted','partial')
+               LIMIT 1""",
+            (row['session_id'], row['notification_id']),
+        )
         return {
-            'title': f'Posible {label}',
-            'body': 'Se detectó una vocalización. El audio no identifica qué perro vocalizó.',
+            'title': 'Actividad en la salida' if previous else label.capitalize(),
+            'body': self._absence_summary(row) if previous else 'Primera vocalización de la salida.',
             'tag': f"nua-episode-{row['episode_id']}",
             'url': f"/#historial?session={row['session_id']}&episode={row['episode_id']}",
             'timestamp': int(row['episode_start']*1000),
@@ -258,7 +301,7 @@ class Notifications:
             return
 
         rows = self.store.rows(
-            '''SELECT d.*,n.expires,s.endpoint,s.p256dh,s.auth,e.id episode_id,e.session_id,
+            '''SELECT d.*,n.expires,n.created notification_created,s.endpoint,s.p256dh,s.auth,e.id episode_id,e.session_id,
                       e.start episode_start,e.label,session.mode,session.status session_status
                FROM notification_deliveries d
                JOIN notifications n ON n.id=d.notification_id

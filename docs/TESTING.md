@@ -70,7 +70,7 @@ Comprobar la sección **Ajustes → Avisos al iPhone** en estos estados, sin con
 2. En Safari del iPhone por HTTPS, antes de instalar, debe indicar **Añadir a pantalla de inicio** y no pedir permiso todavía.
 3. En una instalación sin las API de Web Push, debe mostrar el requisito de iOS 16.4 o posterior. Con el permiso denegado, debe remitir a **Ajustes del iPhone → Notificaciones → Nua**.
 4. En la PWA compatible y aún no suscrita, debe ofrecer **Activar en este iPhone**. Tras conceder permiso, debe mostrar el dispositivo como suscrito, el total registrado y las acciones **Enviar aviso de prueba** y **Desactivar en este iPhone**.
-5. La entrega real de la prueba ya está confirmada. Falta generar un episodio elegible, comprobar que tocar el aviso abre esa sesión y episodio en Historial, y verificar caducidad, agrupación de ausencia y estado aceptado/parcial/fallido en la bitácora.
+5. La entrega real de la prueba ya está confirmada. Falta generar un episodio elegible, comprobar que tocar el aviso abre esa sesión y episodio en Historial, y verificar caducidad, resumen de ausencia tras 30 minutos y estado aceptado/parcial/fallido en la bitácora.
 6. Desactivar el dispositivo y confirmar que deja de contar como suscripción activa y de recibir pruebas. Repetir activación y baja en un segundo iPhone para verificar independencia por dispositivo.
 
 ## Verificación adicional de despliegue
@@ -92,3 +92,7 @@ Los borradores viven sólo en memoria de la página. Las actualizaciones de dato
 Codex CLI 0.155.1 y tmux 3.5a instalados como herramientas del host; repositorio Git en `codex/piserver-direct` con historial previo conservado. Código `app/` montado de sólo lectura, contenedor recreado sin reconstruir la imagen ni reiniciar el host. 46 pruebas pasan en un contenedor temporal sin datos, secretos ni audio reales; dos avisos de deprecación previos. Las guardas del comando de aplicación bloquean una sesión activa y una iniciada durante la preparación.
 
 Salud Docker `healthy`, modelo listo y HTTP 200 para portada, `/healthz`, `/api/training` y archivos estáticos. Acceso HTTPS privado verificado desde Mac. Todas las filas de todas las tablas SQLite coinciden con la copia previa; clips y clave VAPID conservados. La copia consistente inicial quedó en Pi y Mac con el mismo SHA256 e integridad `ok`. No se inició captura ni se enviaron notificaciones. Ver `docs/DIRECT_EDIT.md` para operación y recuperación.
+
+## Avisos de ausencia, 2026-09-24
+
+47 pruebas en el contenedor aislado: primer aviso, espera de 30 minutos basada en el envío aceptado, nueva detección como condición para avisar otra vez, porcentaje del audio analizado, aviso de audio incompleto y política independiente para entrenamientos. JavaScript pasa la revisión sintáctica. Servicio saludable y modelo listo tras aplicar; HTTPS privado responde 200. No se enviaron avisos reales ni se grabó audio durante la verificación.

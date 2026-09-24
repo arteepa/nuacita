@@ -361,7 +361,7 @@ function renderDetail(data) {
     ${sessionDetailSummary(data)}
     ${episodeSection}
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
-    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.config.notification_mode==='every_episode'?'cada episodio':`agrupados cada ${s.config.notification_group_seconds ?? 120} s`):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
+    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.mode==='training'?'cada episodio durante la práctica':s.config.notification_mode==='summary_30m'?'primero inmediato; después cada 30 min si hay actividad':s.config.notification_mode==='every_episode'?'cada episodio': 'agrupados cada '+(s.config.notification_group_seconds ?? 120)+' s'):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
   $$('.clip-player').forEach(player=>{
     const audio=player.querySelector('audio');
     const error=player.querySelector('.playback-error');
@@ -578,7 +578,6 @@ async function loadSettings() {
   if(cfg.device!=='auto' && !dev.devices.some(d=>d.id===cfg.device)) select.insertAdjacentHTML('beforeend',`<option value="${esc(cfg.device)}">${esc(cfg.device)} · desconectado</option>`);
   const form=$('#settings-form');
   Object.entries(cfg).forEach(([k,v])=>{const input=form.elements.namedItem(k);if(input) {if(input.type==='checkbox')input.checked=v;else input.value=v;}});
-  syncNotificationPolicy();
   await refreshPushStatus();
   $('#save-settings').disabled=!!state?.active;
   $('#settings-result').textContent=state?.active?'Termina la sesión para modificar los ajustes.':'';
@@ -592,12 +591,6 @@ $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),a
   form.elements.calibrated.checked=result.calibrated;form.elements.notifications.checked=result.notifications;
   message(body.calibrated&&!result.calibrated?'Ajustes guardados. El cambio de captura requiere volver a validar el detector.':'Ajustes guardados.');
 });};
-function syncNotificationPolicy() {
-  const grouped=$('#notification-mode').value==='grouped';
-  $('#notification-group-field').hidden=!grouped;
-  $('#notification-group-field input').disabled=!grouped;
-}
-$('#notification-mode').onchange=syncNotificationPolicy;
 $('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'absence'})});await poll();});
 $('#training-seconds').oninput=()=>{trainingEdited=true;renderTraining();};
 $('#training-form').onsubmit=e=>{e.preventDefault();action($('#training-start'),async()=>{

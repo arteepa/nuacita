@@ -238,29 +238,67 @@ def test_webpush_subscription_delivery_and_deep_link(tmp_path,monkeypatch):
     n.run_once()
     assert len(sent)==1
     assert sent[0][0]['endpoint']==endpoint
-    assert sent[0][1]['title']=='Posible aullido'
+    assert sent[0][1]['title']=='Aullido'
+    assert sent[0][1]['body']=='Primera vocalización de la salida.'
     assert f"session={s['id']}&episode=episode" in sent[0][1]['url']
     assert sent[0][2]>0
     assert store.one('SELECT state FROM notifications')['state']=='accepted'
 
 
-def test_notification_frequency_can_group_or_send_every_episode(tmp_path):
+def test_absence_notifications_wait_for_new_episode_after_thirty_minutes(tmp_path):
     store=Store(tmp_path)
     notifications=Notifications(store)
     notifications.subscribe('https://web.push.apple.com/'+('A'*48),'B'*87,'C'*22)
-    session=store.create_session('microphone','absence',time.time())
+    now=time.time()
+    session=store.create_session('microphone','absence',now-1900)
     with store.tx() as db:
-        for eid in ('first','grouped','every'):
+        for eid,at in (('first',now-1900),('during',now-600),('after',now-1),('later',now)):
             db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
-                       (eid,session['id'],time.time(),time.time()+1,'bark',.8,1,'test'))
-    grouped=store.config()|dict(calibrated=True,notifications=True,notification_mode='grouped',notification_group_seconds=120)
-    notifications.enqueue('first','bark',time.time(),grouped)
-    notifications.enqueue('grouped','bark',time.time(),grouped)
-    every=grouped|dict(notification_mode='every_episode')
-    notifications.enqueue('every','bark',time.time(),every)
+                       (eid,session['id'],at,at+1,'bark',.8,1,'test'))
+    config=store.config()|dict(calibrated=True,notifications=True,notification_mode='every_episode')
+    notifications.enqueue('first','bark',now-1900,config)
+    notifications.enqueue('during','bark',now-600,config)
     assert store.one('SELECT state FROM notifications WHERE episode_id=?',('first',))['state']=='pending'
-    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('grouped',))['state']=='suppressed'
-    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('every',))['state']=='pending'
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('during',))['state']=='suppressed'
+    with store.tx() as db:
+        db.execute("UPDATE notifications SET created=?,sent=?,state='accepted' WHERE episode_id=?",
+                   (now-1801,now-10,'first'))
+    notifications.enqueue('after','bark',now-1,config)
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('after',))['state']=='suppressed'
+    with store.tx() as db:
+        db.execute('UPDATE notifications SET sent=? WHERE episode_id=?',(now-1801,'first'))
+    notifications.enqueue('later','bark',now,config)
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('later',))['state']=='pending'
+    assert len(store.rows("SELECT * FROM notifications WHERE state='pending'"))==1
+
+
+def test_absence_summary_uses_analyzed_audio_and_marks_gaps(tmp_path,monkeypatch):
+    store=Store(tmp_path)
+    notifications=Notifications(store)
+    notifications.subscribe('https://web.push.apple.com/'+('A'*48),'B'*87,'C'*22)
+    now=time.time()
+    session=store.create_session('microphone','absence',now-1810)
+    with store.tx() as db:
+        for eid,at in (('first',now-1805),('one',now-1700),('two',now-1000),('three',now-600),('new',now-1)):
+            db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
+                       (eid,session['id'],at,at+1,'bark',.8,1,'test'))
+        db.execute('INSERT INTO notifications(id,episode_id,state,created,expires,next_try) VALUES (?,?,?,?,?,?)',
+                   ('old','first','accepted',now-1801,now-1741,now-1801))
+    store.cover(session['id'],now-1810,now-900,'quiet')
+    store.cover(session['id'],now-900,now-862,'detected')
+    store.cover(session['id'],now-862,now,'quiet')
+    store.set_config({'calibrated':True,'notifications':True})
+    notifications.enqueue('new','bark',now-1,store.config())
+    sent=[]
+    monkeypatch.setattr(notifications,'_deliver',lambda subscription,payload,ttl:sent.append(payload))
+    notifications.run_once()
+    assert sent[0]['body']=='30 min: 4 episodios · 2,1% del audio'
+    assert sent[0]['title']=='Actividad en la salida'
+    store.pause(session['id'],now+1)
+    store.resume(session['id'],now+601)
+    store.cover(session['id'],now+601,now+1201,'quiet')
+    row=dict(session_id=session['id'],notification_created=now+1201)
+    assert notifications._absence_summary(row).endswith(' · incompleto')
 
 
 def test_training_session_has_frozen_plan_and_cannot_pause(client):

@@ -114,6 +114,9 @@ class Store:
             if db.execute('SELECT 1 FROM sessions WHERE end IS NULL').fetchone():
                 raise ValueError('Ya hay una sesión en curso.')
             config = self.config()
+            if mode == 'absence':
+                config['notification_mode'] = 'summary_30m'
+                config['notification_group_seconds'] = 1800
             if mode == 'training':
                 from .training import plan
                 config['training_plan'] = plan(self, training_seconds)
