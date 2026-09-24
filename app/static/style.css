@@ -95,13 +95,13 @@ main { min-height: 0; }
 .training-alert { padding: 16px; margin-bottom: 16px; background: var(--error-surface); border: 1px solid var(--error-line); border-radius: 14px; color: var(--error-ink); }
 .training-alert p { font-size: .8125rem; margin-top: 6px; }
 .training-alert .text-link { color: inherit; }
-.training-tips { margin-top: 4px; border-bottom: 1px solid var(--line); }
-.training-tips > summary { font-size: .8125rem; font-weight: 600; }
-.training-tips-body { padding-bottom: 14px; }
-.training-tips-body > .hint:first-child { margin-top: 4px; }
-.training-tips-body .setting-group > summary { min-height: 48px; }
-.training-learn-more { margin-top: 8px; }
-.training-guide { padding-left: 20px; font-size: .875rem; line-height: 1.6; color: var(--muted); }
+.training-guide-link { margin: 8px 0 0; }
+#view-consejos .page-heading { margin-bottom: 12px; }
+.guide-caution { margin-top: 8px; }
+.guide-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.guide-section h2 { margin-bottom: 10px; }
+.guide-section p + p, .guide-section .text-link + p { margin-top: 12px; }
+.guide-section .training-guide { padding-left: 20px; font-size: .875rem; line-height: 1.6; color: var(--muted); }
 .training-guide li + li { margin-top: 12px; }
 .training-history { margin-top: 8px; }
 .state-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--forest); flex-shrink: 0; }
@@ -282,7 +282,7 @@ dialog p { font-size: .875rem; color: var(--muted); }
   .nav a[aria-current=page] { border-color: var(--forest); }
   .nav svg { width: 18px; height: 18px; }
   .session-panel { padding: 24px; }
-  #view-bitacora, #view-entrenamiento, #view-historial, #view-ajustes, #view-probar, #view-calibracion { max-width: 540px; margin-inline: auto; }
+  #view-bitacora, #view-entrenamiento, #view-historial, #view-ajustes, #view-probar, #view-calibracion, #view-consejos { max-width: 540px; margin-inline: auto; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .notification-policy { grid-template-columns: 1fr 1fr; }
   .review-form .form-grid { grid-template-columns: 1fr; }

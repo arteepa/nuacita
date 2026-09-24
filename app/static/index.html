@@ -58,19 +58,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <div id="training-live" hidden><p id="training-timer" class="training-timer"></p><p id="training-live-help" class="hint"></p><button id="training-finish" class="button primary">Regresamos</button></div>
     <p id="training-blocked" class="hint" hidden></p>
   </section>
-  <details class="training-tips">
-    <summary>Consejos y guía</summary>
-    <div class="training-tips-body">
-      <p id="training-suggestion" class="training-suggestion" role="status"></p>
-      <p class="hint">El promedio no es un tiempo seguro. Observa la cámara y vuelve antes si Nua se inquieta, aunque esté callada.</p>
-      <details class="setting-group"><summary>Cómo elegimos el tiempo</summary><p id="training-reference-detail" class="hint"></p><p class="hint">Revisamos las últimas 20 salidas terminadas, incluidas las prácticas, con el mismo micrófono, ubicación y sensibilidad. El promedio usa el primer ladrido de cada sesión, con sus correcciones; las detecciones pendientes se indican como provisionales. Una salida sin ladridos no cuenta como cero.</p><p class="hint">El primer tiempo toma un margen del 20% antes del sonido más temprano. Después ofrecemos Fácil, Repetir y Siguiente paso. Tras dos prácticas completas que observaste tranquilas, el siguiente paso sube cerca del 10% (máximo 30 segundos). Si ves inquietud, acortamos; si no pudiste observarla, faltó audio o hay sonidos sin revisar, mantenemos el tiempo. Estos números son reglas orientativas de la app, no una pauta clínica.</p><p id="training-exclusions" class="hint"></p></details>
-      <details class="setting-group"><summary>Cómo aumentar su tolerancia</summary><ol class="training-guide"><li>Empieza cuando esté cómoda. Si los preparativos ya la inquietan, practícalos sin salir.</li><li>Haz una salida corta, observa la cámara y vuelve antes del ladrido o de otras señales de malestar.</li><li>Repite tiempos cómodos. Amplía poco según lo observado, sin buscar un récord en cada salida.</li><li>Si ladra o aúlla, regresa con calma. No esperes a que se calle; acorta la siguiente práctica y evita castigos.</li></ol><p class="hint">Si incluso separaciones mínimas le cuestan, busca un veterinario con experiencia en conducta.</p></details>
-      <a class="text-link training-learn-more" href="https://www.merckvetmanual.com/behavior/behavior-of-dogs/behavior-problems-of-dogs" target="_blank" rel="noopener noreferrer">Aprender más: guía veterinaria</a>
-      <p class="hint">El contador de regreso se muestra en la app; no envía una notificación por tiempo.</p>
-      <p id="training-push" class="training-push-status"></p>
-      <a id="training-push-link" class="text-link" href="#ajustes" hidden>Configurar avisos al iPhone</a>
-    </div>
-  </details>
+  <a href="#consejos" class="settings-link training-guide-link">Consejos y guía <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
   <section class="training-history" aria-labelledby="training-history-heading">
     <div class="section-title"><h2 id="training-history-heading">Historial de entrenamientos</h2></div>
     <div id="training-list" class="session-list"><p class="muted">Cargando…</p></div>
@@ -84,6 +72,31 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       </div>
       <a id="training-review-link" class="text-link" href="#historial">Revisar sonidos de esta práctica</a>
     </section>
+  </section>
+</section>
+<section id="view-consejos" class="view" hidden aria-labelledby="guide-heading">
+  <a class="text-button back-button" href="#entrenamiento">Volver a entrenamiento</a>
+  <div class="page-heading"><h1 id="guide-heading">Consejos y guía</h1></div>
+  <p id="training-suggestion" class="training-suggestion" role="status"></p>
+  <p class="hint guide-caution">El promedio no es un tiempo seguro. Observa la cámara y vuelve antes si Nua se inquieta, aunque esté callada.</p>
+  <section class="guide-section" aria-labelledby="guide-time-heading">
+    <h2 id="guide-time-heading">Cómo elegimos el tiempo</h2>
+    <p id="training-reference-detail" class="hint"></p>
+    <p class="hint">Revisamos las últimas 20 salidas terminadas, incluidas las prácticas, con el mismo micrófono, ubicación y sensibilidad. El promedio usa el primer ladrido de cada sesión, con sus correcciones; las detecciones pendientes se indican como provisionales. Una salida sin ladridos no cuenta como cero.</p>
+    <p class="hint">El primer tiempo toma un margen del 20% antes del sonido más temprano. Después ofrecemos Fácil, Repetir y Siguiente paso. Tras dos prácticas completas que observaste tranquilas, el siguiente paso sube cerca del 10% (máximo 30 segundos). Si ves inquietud, acortamos; si no pudiste observarla, faltó audio o hay sonidos sin revisar, mantenemos el tiempo. Estos números son reglas orientativas de la app, no una pauta clínica.</p>
+    <p id="training-exclusions" class="hint"></p>
+  </section>
+  <section class="guide-section" aria-labelledby="guide-tolerance-heading">
+    <h2 id="guide-tolerance-heading">Cómo aumentar su tolerancia</h2>
+    <ol class="training-guide"><li>Empieza cuando esté cómoda. Si los preparativos ya la inquietan, practícalos sin salir.</li><li>Haz una salida corta, observa la cámara y vuelve antes del ladrido o de otras señales de malestar.</li><li>Repite tiempos cómodos. Amplía poco según lo observado, sin buscar un récord en cada salida.</li><li>Si ladra o aúlla, regresa con calma. No esperes a que se calle; acorta la siguiente práctica y evita castigos.</li></ol>
+    <p class="hint">Si incluso separaciones mínimas le cuestan, busca un veterinario con experiencia en conducta.</p>
+  </section>
+  <section class="guide-section" aria-labelledby="guide-more-heading">
+    <h2 id="guide-more-heading">Aprender más</h2>
+    <a class="text-link training-learn-more" href="https://www.merckvetmanual.com/behavior/behavior-of-dogs/behavior-problems-of-dogs" target="_blank" rel="noopener noreferrer">Guía veterinaria</a>
+    <p class="hint">El contador de regreso se muestra en la app; no envía una notificación por tiempo.</p>
+    <p id="training-push" class="training-push-status"></p>
+    <a id="training-push-link" class="text-link" href="#ajustes" hidden>Configurar avisos al iPhone</a>
   </section>
 </section>
 <section id="view-historial" class="view" hidden>

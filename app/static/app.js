@@ -61,7 +61,7 @@ async function action(button, work) {
 }
 function routeState() {
   const [candidate,query='']=location.hash.slice(1).split('?');
-  const name=['bitacora','entrenamiento','historial','probar','ajustes','calibracion'].includes(candidate)?candidate:'bitacora';
+  const name=['bitacora','entrenamiento','historial','probar','ajustes','calibracion','consejos'].includes(candidate)?candidate:'bitacora';
   return {name,params:new URLSearchParams(query)};
 }
 function currentView() {
@@ -113,7 +113,7 @@ function view() {
   if(linkedSession) {selected=linkedSession;detailSignature='';}
   window.scrollTo({top:0,behavior:'instant'});
   $$('.view').forEach(x=>x.hidden=x.id!==`view-${name}`);
-  $$('.nav a').forEach(x=>x.dataset.view===(['probar','calibracion'].includes(name)?'ajustes':name==='historial'?'bitacora':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+  $$('.nav a').forEach(x=>x.dataset.view===(['probar','calibracion'].includes(name)?'ajustes':name==='historial'?'bitacora':name==='consejos'?'entrenamiento':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   if(name==='historial') historyOrigin(sessions.find(s=>s.id===linkedSession));
   if(name==='calibracion' || name==='historial') {
     $(name==='calibracion'?'#calibration-detail':'#history-detail').append($('#session-detail'));
@@ -125,7 +125,7 @@ function view() {
   }
   if(name==='probar') diagnostics().catch(e=>message(e.message,true));
   if(name==='ajustes') loadSettings().catch(e=>message(e.message,true));
-  if(name==='entrenamiento') renderTraining();
+  if(name==='entrenamiento' || name==='consejos') renderTraining();
   if(historyReturnFocus?.view===name) {
     const {id}=historyReturnFocus;
     historyReturnFocus=null;
