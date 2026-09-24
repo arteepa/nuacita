@@ -101,9 +101,15 @@ function renderCalibrationSummary() {
 }
 function historyOrigin(session) {
   const training=session?.mode==='training';
+  const destination=training?'#entrenamiento':'#bitacora';
+  const label=training?'Entrenamientos':'Ausencias';
   const back=$('#back-history');
-  back.href=training?'#entrenamiento':'#bitacora';
-  back.querySelector('span').textContent=training?'Volver a entrenamientos':'Volver a ausencias';
+  back.href=destination;
+  back.setAttribute('aria-label',`Volver a ${label.toLowerCase()}`);
+  back.querySelector('span').textContent=label;
+  $('#secondary-back').href=destination;
+  $('#secondary-back').setAttribute('aria-label',`Volver a ${label.toLowerCase()}`);
+  $('#secondary-title').textContent=session?sessionTitle(session):'Detalle de sesión';
   $$('.nav a').forEach(link=>link.dataset.view===(training?'entrenamiento':'bitacora')?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
 }
 function view() {
@@ -111,6 +117,15 @@ function view() {
   const linkedSession=name==='historial'?route.params.get('session'):null;
   if(name==='historial' && !linkedSession) {history.replaceState(null,'','#bitacora');view();return;}
   if(linkedSession) {selected=linkedSession;detailSignature='';}
+  const secondary=['historial','probar','calibracion','consejos'].includes(name);
+  document.body.classList.toggle('secondary-view',secondary);
+  $('#secondary-nav').hidden=!secondary;
+  if(name==='probar' || name==='calibracion' || name==='consejos') {
+    const guide=name==='consejos';
+    $('#secondary-back').href=guide?'#entrenamiento':'#ajustes';
+    $('#secondary-back').setAttribute('aria-label',guide?'Volver a entrenamiento':'Volver a ajustes');
+    $('#secondary-title').textContent=guide?'Consejos y guía':name==='probar'?'Probar audio':'Calibración';
+  }
   window.scrollTo({top:0,behavior:'instant'});
   $$('.view').forEach(x=>x.hidden=x.id!==`view-${name}`);
   $$('.nav a').forEach(x=>x.dataset.view===(['probar','calibracion'].includes(name)?'ajustes':name==='historial'?'bitacora':name==='consejos'?'entrenamiento':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
@@ -532,6 +547,7 @@ async function loadDetail(force=false) {
   const sid=selected;
   const data=await api(`/api/sessions/${sid}`);
   if(sid!==selected || currentView()!==detailView) return;
+  if(detailView==='historial') historyOrigin(data.session);
   const signature=JSON.stringify(data);
   // Do not replace an audio player or an edited form under the user's hands.
   const interacting=(document.activeElement!==$('#session-detail') && $('#session-detail').contains(document.activeElement)) || $$('#session-detail details[open]').length || $$('#session-detail audio').some(x=>!x.paused);
@@ -694,7 +710,7 @@ $$('#training-feedback [data-training-feedback]').forEach(button=>button.onclick
 }));
 $('#finish').onclick=()=>action($('#finish'),async()=>{const result=await api('/api/session/finish',{method:'POST'});selected=result.id;await poll();await loadDetail(true);message('Sesión terminada. El resumen está listo.');});
 $('#pause').onclick=()=>action($('#pause'),async()=>{await api(`/api/session/${state.active.status==='paused'?'resume':'pause'}`,{method:'POST'});await poll();});
-$('#back-history').onclick=()=>{historyReturnFocus={view:$('#back-history').hash.slice(1),id:selected};};
+for(const back of [$('#back-history'),$('#secondary-back')]) back.onclick=()=>{if(currentView()==='historial') historyReturnFocus={view:back.hash.slice(1),id:selected};};
 $('#settings-form').addEventListener('invalid',e=>{const group=e.target.closest('details');if(group) group.open=true;},true);
 $('#refresh').onclick=()=>action($('#refresh'),poll);
 $('#scan').onclick=()=>action($('#scan'),diagnostics);
