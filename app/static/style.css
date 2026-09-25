@@ -108,7 +108,9 @@ main { min-height: 0; }
 .guide-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .guide-section h2 { margin-bottom: 10px; }
 .guide-section p + p, .guide-section .text-link + p { margin-top: 12px; }
-.guide-section .training-guide { padding-left: 20px; font-size: .875rem; line-height: 1.6; color: var(--muted); }
+.guide-section .training-guide { margin-top: 0; margin-bottom: 12px; }
+.training-learn-more { display: inline-block; margin-bottom: 12px; }
+.training-guide { padding-left: 20px; font-size: .875rem; line-height: 1.6; color: var(--muted); }
 .training-guide li + li { margin-top: 12px; }
 .training-history { margin-top: 8px; }
 .state-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--forest); flex-shrink: 0; }
