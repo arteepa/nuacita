@@ -24,6 +24,26 @@ function duration(n) {
 function clock(n, full=false) {
   return new Intl.DateTimeFormat('es-MX', {timeZone:timezone, ...(full?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(n*1000));
 }
+function localDateTime(n) {
+  const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(n*1000));
+  const value=type=>parts.find(p=>p.type===type)?.value || '';
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
+}
+function outingTimestamp(value) {
+  const [date,hour]=value.split('T');
+  const [year,month,day]=date.split('-').map(Number);
+  const [hours,minutes]=hour.split(':').map(Number);
+  const target=Date.UTC(year,month-1,day,hours,minutes)/1000;
+  let guess=target;
+  for(let i=0;i<3;i++) {
+    const parts=new Intl.DateTimeFormat('en-US',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(guess*1000));
+    const part=type=>Number(parts.find(p=>p.type===type)?.value);
+    const shown=Date.UTC(part('year'),part('month')-1,part('day'),part('hour'),part('minute'))/1000;
+    guess+=target-shown;
+  }
+  if(localDateTime(guess)!==value) throw Error('Esa hora no existe en la zona horaria configurada.');
+  return guess;
+}
 function sessionDate(n) {
   const parts=new Intl.DateTimeFormat('es-MX',{timeZone:timezone,weekday:'long',day:'numeric',month:'short'}).formatToParts(new Date(n*1000));
   const part=type=>parts.find(p=>p.type===type)?.value || '';
@@ -165,6 +185,8 @@ function renderState() {
   $('#source-badge').hidden=active?.source!=='wav';
   $('#start-controls').hidden=!!active;
   $('#active-controls').hidden=!active;
+  $('#adjust-start-link').hidden=!state.outing_start_editable || !active || active.mode!=='absence' || active.source!=='microphone';
+  if(active) $('#adjust-start-link').href=`#historial?session=${encodeURIComponent(active.id)}`;
   $('#start').disabled=stale || !state.model_ready;
   $('#finish').disabled=stale;
   $('#pause').disabled=stale;
@@ -415,6 +437,7 @@ function renderDetail(data) {
   $('#session-detail').tabIndex=-1;
   $('#session-detail').innerHTML=`
     ${calibration?'':sessionDetailSummary(data)}
+    ${state?.outing_start_editable && s.mode==='absence' && s.source==='microphone'?`<details class="outing-start-details"><summary>Hora real de salida</summary><form id="outing-start-form"><label>Inicio aproximado de la salida<input name="start" type="datetime-local" value="${localDateTime(s.start)}" max="${localDateTime(s.monitoring_start)}" required></label><p class="hint">El monitoreo comenzó a las ${esc(clock(s.monitoring_start,true))}. El tiempo anterior aparece como «Sin información»; no sabemos si hubo sonidos entonces.</p><button class="button secondary" type="submit">Guardar hora</button><span id="outing-start-result" class="note-saved" role="status"></span></form></details>`:''}
     ${episodeSection}
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
     <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.mode==='training'?'cada episodio durante la práctica':s.config.notification_mode==='summary_30m'?'primero inmediato; después cada 30 min si hay actividad':s.config.notification_mode==='every_episode'?'cada episodio': 'agrupados cada '+(s.config.notification_group_seconds ?? 120)+' s'):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
@@ -526,6 +549,15 @@ function renderDetail(data) {
     });};
   });
   $('#notes').oninput=()=>{noteDrafts.set(s.id,$('#notes').value);$('#notes-result').textContent='Sin guardar';};
+  if($('#outing-start-form')) $('#outing-start-form').onsubmit=e=>{e.preventDefault();action($('#outing-start-form button'),async()=>{
+    const value=$('#outing-start-form').elements.start.value;
+    const start=value===localDateTime(s.start)?s.start:outingTimestamp(value);
+    await api(`/api/sessions/${s.id}/start`,{method:'PUT',body:JSON.stringify({start})});
+    detailSignature='';listSignature='';
+    await poll();
+    await loadDetail(true);
+    message('Hora de salida guardada. El tramo anterior al monitoreo figura sin información.');
+  });};
   $('#notes-form').onsubmit=e=>{e.preventDefault();action($('#notes-form button'),async()=>{
     const value=$('#notes').value;
     await api(`/api/sessions/${s.id}/notes`,{method:'PUT',body:JSON.stringify({notes:value})});

@@ -3,6 +3,7 @@ import json
 import time
 import wave
 import base64
+import sqlite3
 from collections import namedtuple
 
 import numpy as np
@@ -68,6 +69,51 @@ def test_coverage_does_not_double_count_overlap_and_gaps(tmp_path):
     result=store.summary(s['id'])
     assert result['seconds']==dict(quiet=3,detected=1,unknown=3,paused=0)
     assert result['total']==7
+
+
+def test_approximate_outing_start_preserves_monitoring_and_can_be_revised(tmp_path):
+    store=Store(tmp_path)
+    session=store.create_session('microphone','absence',1000)
+    store.cover(session['id'],1000,1060,'quiet')
+    store.set_outing_start(session['id'],700)
+    assert store.session(session['id'])['monitoring_start']==1000
+    store.finish(session['id'],1060)
+    assert store.summary(session['id'])['seconds']==dict(quiet=60,detected=0,unknown=300,paused=0)
+    assert store.intervals(session['id'])[0]['reason']=='Monitoreo iniciado después de la salida'
+    store.set_outing_start(session['id'],800)
+    assert store.summary(session['id'])['seconds']['unknown']==200
+    store.set_outing_start(session['id'],1000)
+    assert store.summary(session['id'])['seconds']['unknown']==0
+    with pytest.raises(ValueError):
+        store.set_outing_start(session['id'],1001)
+
+
+def test_existing_sessions_keep_original_monitoring_start_on_migration(tmp_path):
+    db=sqlite3.connect(tmp_path/'nua.db')
+    db.execute('''CREATE TABLE sessions(id TEXT PRIMARY KEY,start REAL NOT NULL,end REAL,status TEXT NOT NULL,
+        source TEXT NOT NULL,mode TEXT NOT NULL,notes TEXT DEFAULT '',config TEXT NOT NULL,cursor REAL NOT NULL,
+        pause_at REAL,finish_reason TEXT DEFAULT '')''')
+    db.execute("INSERT INTO sessions(id,start,end,status,source,mode,config,cursor) VALUES ('old',100,120,'finished','microphone','absence','{}',120)")
+    db.commit();db.close()
+    store=Store(tmp_path)
+    assert store.session('old')['monitoring_start']==100
+    assert store.intervals('old')==[]
+
+
+def test_outing_start_api_is_available_during_and_after_session(client):
+    started=client.post('/api/sessions',json={'mode':'absence'})
+    assert started.status_code==201
+    session=started.json()
+    start=session['start']-600
+    path=f"/api/sessions/{session['id']}"
+    assert client.put(path+'/start',json={'start':start}).status_code==200
+    current=client.get(path).json()
+    assert current['session']['start']==start
+    assert current['summary']['seconds']['unknown']>=599
+    assert client.put(path+'/start',json={'start':session['start']+10}).status_code==409
+    client.post('/api/session/finish')
+    assert client.put(path+'/start',json={'start':start+60}).status_code==200
+    assert client.get(path).json()['summary']['seconds']['unknown']>=539
 
 
 def test_pause_and_recovery_are_not_silence(tmp_path):
@@ -239,7 +285,7 @@ def test_webpush_subscription_delivery_and_deep_link(tmp_path,monkeypatch):
     assert len(sent)==1
     assert sent[0][0]['endpoint']==endpoint
     assert sent[0][1]['title']=='Aullido'
-    assert sent[0][1]['body']=='Primera vocalización de la salida.'
+    assert sent[0][1]['body']=='Primera vocalización detectada desde que comenzó el monitoreo.'
     assert f"session={s['id']}&episode=episode" in sent[0][1]['url']
     assert sent[0][2]>0
     assert store.one('SELECT state FROM notifications')['state']=='accepted'
@@ -270,6 +316,21 @@ def test_absence_notifications_wait_for_new_episode_after_thirty_minutes(tmp_pat
     notifications.enqueue('later','bark',now,config)
     assert store.one('SELECT state FROM notifications WHERE episode_id=?',('later',))['state']=='pending'
     assert len(store.rows("SELECT * FROM notifications WHERE state='pending'"))==1
+
+
+def test_first_alert_mentions_unobserved_time_when_outing_started_early(tmp_path):
+    store=Store(tmp_path)
+    notifications=Notifications(store)
+    session=store.create_session('microphone','absence',1000)
+    store.set_outing_start(session['id'],700)
+    with store.tx() as db:
+        db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
+                   ('first',session['id'],1020,1021,'bark',.8,1,'test'))
+    row=dict(session_id=session['id'],notification_id='notice',episode_id='first',
+             episode_start=1020,label='bark',mode='absence')
+    payload=notifications._payload(row)
+    assert 'Sin información de los primeros 5 min' in payload['body']
+    assert 'el monitoreo comenzó después' in payload['body']
 
 
 def test_absence_summary_uses_analyzed_audio_and_marks_gaps(tmp_path,monkeypatch):

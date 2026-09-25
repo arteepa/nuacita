@@ -73,6 +73,10 @@ class Store:
           state TEXT NOT NULL CHECK(state IN ('calm','distress','unobserved')),
           recorded_at REAL NOT NULL);
         """)
+        # Older sessions began monitoring when the outing began.
+        if not any(row['name'] == 'monitoring_start' for row in self.db.execute('PRAGMA table_info(sessions)')):
+            self.db.execute('ALTER TABLE sessions ADD COLUMN monitoring_start REAL')
+            self.db.execute('UPDATE sessions SET monitoring_start=start')
         self.db.commit()
 
     @contextmanager
@@ -124,8 +128,22 @@ class Store:
             if mode == 'training':
                 from .training import plan
                 config['training_plan'] = plan(self, training_seconds)
-            db.execute('INSERT INTO sessions(id,start,status,source,mode,config,cursor) VALUES (?,?,?,?,?,?,?)',
-                       (sid, now, 'active', source, mode, json.dumps(config), now))
+            db.execute('INSERT INTO sessions(id,start,monitoring_start,status,source,mode,config,cursor) VALUES (?,?,?,?,?,?,?,?)',
+                       (sid, now, now, 'active', source, mode, json.dumps(config), now))
+        return self.session(sid)
+
+    def set_outing_start(self, sid, start):
+        with self.tx() as db:
+            s = db.execute('SELECT start,monitoring_start,end,source,mode FROM sessions WHERE id=?', (sid,)).fetchone()
+            if not s:
+                raise LookupError('Sesión no encontrada.')
+            if s['source'] != 'microphone' or s['mode'] != 'absence':
+                raise ValueError('Sólo puedes ajustar el inicio de una ausencia real.')
+            if start > s['monitoring_start']:
+                raise ValueError('La salida debe comenzar antes de iniciar el monitoreo.')
+            if start < s['monitoring_start'] - 7 * 86400:
+                raise ValueError('El inicio no puede ser más de 7 días anterior al monitoreo.')
+            db.execute('UPDATE sessions SET start=? WHERE id=?', (start, sid))
         return self.session(sid)
 
     def _interval(self, db, sid, start, end, kind, reason):
@@ -186,6 +204,9 @@ class Store:
     def intervals(self, sid, now=None):
         s = self.session(sid)
         rows = self.rows('SELECT start,end,kind,reason FROM intervals WHERE session_id=? ORDER BY start', (sid,))
+        if s['start'] < s['monitoring_start']:
+            rows.insert(0, dict(start=s['start'], end=s['monitoring_start'],
+                                kind='unknown', reason='Monitoreo iniciado después de la salida'))
         end = s['end'] if s['end'] is not None else (now or time.time())
         if end-s['cursor'] > 0.00001:
             rows.append(dict(start=s['cursor'], end=end,

@@ -84,6 +84,10 @@ class NotesInput(BaseModel):
     notes: str=Field(max_length=4000)
 
 
+class OutingStartInput(BaseModel):
+    start: float=Field(ge=1)
+
+
 class TrainingFeedbackInput(BaseModel):
     state: Literal['calm','distress','unobserved']
 
@@ -216,7 +220,8 @@ def create_app(data_dir=None,detector=None):
         cfg=store.config()
         current=engine.status()
         return current | dict(training=training.active_status(store,current['active']),version=VERSION,notifications_configured=notifications.configured,
-            notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'])
+            notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'],
+            outing_start_editable=True)
 
     @app.get('/api/devices')
     def get_devices():
@@ -282,7 +287,7 @@ def create_app(data_dir=None,detector=None):
 
     @app.get('/api/sessions')
     def sessions(cards:bool=False):
-        result=store.rows('SELECT id,start,end,status,source,mode,notes,finish_reason FROM sessions ORDER BY start DESC LIMIT 200')
+        result=store.rows('SELECT id,start,monitoring_start,end,status,source,mode,notes,finish_reason FROM sessions ORDER BY start DESC LIMIT 200')
         for s in result:
             s['summary']=store.summary(s['id'])
             if cards and s['source']!='wav' and s['mode']!='calibration':
@@ -302,6 +307,15 @@ def create_app(data_dir=None,detector=None):
         with store.tx() as db:
             db.execute('UPDATE sessions SET notes=? WHERE id=?',(body.notes,sid))
         return dict(ok=True)
+
+    @app.put('/api/sessions/{sid}/start')
+    def outing_start(sid:str, body:OutingStartInput):
+        if body.start > time.time():
+            raise ValueError('La salida no puede empezar en el futuro.')
+        try:
+            return store.set_outing_start(sid, body.start)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
 
     @app.delete('/api/sessions/{sid}')
     def delete_session(sid:str):

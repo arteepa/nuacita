@@ -186,9 +186,16 @@ class Notifications:
                LIMIT 1""",
             (row['session_id'], row['notification_id']),
         )
+        first_body = 'Primera vocalización detectada desde que comenzó el monitoreo.'
+        if not previous:
+            session = self.store.one('SELECT start,monitoring_start FROM sessions WHERE id=?', (row['session_id'],))
+            if session['monitoring_start'] - session['start'] >= 1:
+                minutes = max(1, round((session['monitoring_start'] - session['start']) / 60))
+                first_body = (f'Primera vocalización detectada. Sin información de los primeros '
+                              f'{minutes} min de la salida; el monitoreo comenzó después.')
         return {
             'title': 'Actividad en la salida' if previous else label.capitalize(),
-            'body': self._absence_summary(row) if previous else 'Primera vocalización de la salida.',
+            'body': self._absence_summary(row) if previous else first_body,
             'tag': f"nua-episode-{row['episode_id']}",
             'url': f"/#historial?session={row['session_id']}&episode={row['episode_id']}",
             'timestamp': int(row['episode_start']*1000),
