@@ -374,7 +374,7 @@ function sessionDetailSummary(data) {
   return `
     <div class="session-summary session-detail-summary${absence?' outing-card absence-detail-summary':''}">
       <div class="detail-title"><h2>${sessionTitle(s)}</h2>${s.source==='wav'||s.mode==='calibration'?'<span class="badge">Prueba</span>':''}<span class="detail-duration">${duration(m.total)}</span></div>
-      ${absence?`<div class="outing-date-row"><time datetime="${new Date(s.start*1000).toISOString()}">${esc(sessionDate(s.start))}</time><span>${s.end?`${esc(clock(s.start))} — ${esc(clock(s.end))}`:'En curso'}</span></div>${s.config.location?`<p class="absence-detail-location">${esc(s.config.location)}</p>`:''}`:`<p class="detail-subtitle">${clock(s.start,true)}${s.end?' — '+clock(s.end):' · En curso'}${s.config.location?' · '+esc(s.config.location):''}</p>`}
+      ${absence?`<div class="outing-date-row"><time datetime="${new Date(s.start*1000).toISOString()}">${esc(sessionDate(s.start))}</time><span>${s.end?`${esc(clock(s.start))} — ${esc(clock(s.end))}`:'En curso'}</span></div>${s.config.location?`<p class="absence-detail-location">${esc(s.config.location)}</p>`:''}${s.config.start_estimated_from_detection?'<p class="timing-note">Inicio estimado por la primera detección; esta salida no se usa para calcular entrenamientos.</p>':''}`:`<p class="detail-subtitle">${clock(s.start,true)}${s.end?' — '+clock(s.end):' · En curso'}${s.config.location?' · '+esc(s.config.location):''}</p>`}
       <div class="timeline-block">
         <div class="timeline" role="img" aria-label="Cobertura de la sesión: ${Object.entries(m.seconds).map(([k,v])=>`${kindNames[k]} ${duration(v)}`).join(', ')}"></div>
         ${absence?'':timelineKey}
@@ -438,6 +438,7 @@ function renderDetail(data) {
   $('#session-detail').innerHTML=`
     ${calibration?'':sessionDetailSummary(data)}
     ${state?.outing_start_editable && s.mode==='absence' && s.source==='microphone'?`<details class="outing-start-details"><summary>Hora real de salida</summary><form id="outing-start-form"><label>Inicio aproximado de la salida<input name="start" type="datetime-local" value="${localDateTime(s.start)}" max="${localDateTime(s.monitoring_start)}" required></label><p class="hint">El monitoreo comenzó a las ${esc(clock(s.monitoring_start,true))}. El tiempo anterior aparece como «Sin información»; no sabemos si hubo sonidos entonces.</p><button class="button secondary" type="submit">Guardar hora</button><span id="outing-start-result" class="note-saved" role="status"></span></form></details>`:''}
+    ${state?.outing_end_editable && s.end && s.mode==='absence' && s.source==='microphone'?`<details class="outing-end-details"><summary>Hora real de regreso</summary><form id="outing-end-form"><label>Fin real de la ausencia<input name="end" type="datetime-local" value="${localDateTime(s.end)}" min="${localDateTime(s.start)}" max="${localDateTime(Math.max(s.end,s.cursor))}" required></label><p class="hint">Primero revisaremos si hay sonidos después de esa hora. Ningún tramo se reasigna sin confirmación.</p><button class="button secondary" type="submit">Revisar cambio</button><div id="outing-end-preview" class="outing-end-preview" role="status" hidden></div></form></details>`:''}
     ${episodeSection}
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
     <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.mode==='training'?'cada episodio durante la práctica':s.config.notification_mode==='summary_30m'?'primero inmediato; después cada 30 min si hay actividad':s.config.notification_mode==='every_episode'?'cada episodio': 'agrupados cada '+(s.config.notification_group_seconds ?? 120)+' s'):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
@@ -558,6 +559,35 @@ function renderDetail(data) {
     await loadDetail(true);
     message('Hora de salida guardada. El tramo anterior al monitoreo figura sin información.');
   });};
+  if($('#outing-end-form')) $('#outing-end-form').onsubmit=e=>{e.preventDefault();action($('#outing-end-form button[type="submit"]'),async()=>{
+    const form=$('#outing-end-form');
+    const value=form.elements.end.value;
+    const end=value===localDateTime(s.end)?s.end:outingTimestamp(value);
+    const preview=await api(`/api/sessions/${s.id}/end/preview`,{method:'POST',body:JSON.stringify({end})});
+    const box=$('#outing-end-preview');
+    const count=preview.tail_episode_count;
+    const plural=count===1?'sonido':'sonidos';
+    const next=preview.next_session;
+    if(!count) {
+      box.innerHTML=`<p>La ausencia quedará en ${duration(end-s.start)}. No hay sonidos después del nuevo regreso.</p><button class="button primary" type="button" data-end-action="exclude">Guardar regreso</button>`;
+    } else if(preview.can_move_to_next) {
+      box.innerHTML=`<p>Hay <strong>${count} ${plural}</strong> desde las ${esc(clock(preview.first_tail_detection))}. La siguiente ausencia comenzó a las ${esc(clock(next.start))}.</p><label>Segunda salida, si la recuerdas<input name="next_start" type="datetime-local" min="${localDateTime(end)}" max="${localDateTime(preview.first_tail_detection)}"></label><p class="hint">Si lo dejas vacío, usaremos la primera detección como inicio estimado y esa salida no contará para el entrenamiento.</p><div class="outing-end-actions"><button class="button primary" type="button" data-end-action="move_to_next">Pasar a la siguiente ausencia</button><button class="text-button" type="button" data-end-action="exclude">Excluir de las ausencias</button></div>`;
+    } else {
+      box.innerHTML=`<p>Hay <strong>${count} ${plural}</strong> después del regreso, pero no encontramos una ausencia siguiente cercana. Se conservarán en la base, fuera de los resúmenes.</p><button class="button secondary" type="button" data-end-action="exclude">Guardar y excluir el tramo</button>`;
+    }
+    box.hidden=false;
+    const save=async(button,actionName)=>action(button,async()=>{
+      const nextValue=form.elements.next_start?.value;
+      const body={end,action:actionName,next_start:nextValue?outingTimestamp(nextValue):null};
+      const result=await api(`/api/sessions/${s.id}/end`,{method:'PUT',body:JSON.stringify(body)});
+      detailSignature='';listSignature='';
+      await poll();
+      await loadDetail(true);
+      message(actionName==='move_to_next'?`${result.moved_episodes} ${plural} pasaron a la siguiente ausencia. Hora de regreso guardada.`:'Hora de regreso guardada. El tramo posterior quedó fuera de las ausencias.');
+    });
+    [...box.querySelectorAll('[data-end-action]')].forEach(button=>button.onclick=()=>save(button,button.dataset.endAction));
+    box.querySelector('[data-end-action]')?.focus();
+  });};
   $('#notes-form').onsubmit=e=>{e.preventDefault();action($('#notes-form button'),async()=>{
     const value=$('#notes').value;
     await api(`/api/sessions/${s.id}/notes`,{method:'PUT',body:JSON.stringify({notes:value})});
@@ -581,7 +611,7 @@ async function loadDetail(force=false) {
   const data=await api(`/api/sessions/${sid}`);
   if(sid!==selected || currentView()!==detailView) return;
   if(detailView==='historial') historyOrigin(data.session);
-  const signature=JSON.stringify(data);
+  const signature=JSON.stringify([data,state?.outing_start_editable,state?.outing_end_editable]);
   // Do not replace an audio player or an edited form under the user's hands.
   const interacting=(document.activeElement!==$('#session-detail') && $('#session-detail').contains(document.activeElement)) || $$('#session-detail details[open]').length || $$('#session-detail audio').some(x=>!x.paused);
   if(force || (!interacting && signature!==detailSignature)) {renderDetail(data); detailSignature=signature;}

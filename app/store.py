@@ -134,7 +134,7 @@ class Store:
 
     def set_outing_start(self, sid, start):
         with self.tx() as db:
-            s = db.execute('SELECT start,monitoring_start,end,source,mode FROM sessions WHERE id=?', (sid,)).fetchone()
+            s = db.execute('SELECT start,monitoring_start,end,source,mode,config FROM sessions WHERE id=?', (sid,)).fetchone()
             if not s:
                 raise LookupError('Sesión no encontrada.')
             if s['source'] != 'microphone' or s['mode'] != 'absence':
@@ -143,8 +143,105 @@ class Store:
                 raise ValueError('La salida debe comenzar antes de iniciar el monitoreo.')
             if start < s['monitoring_start'] - 7 * 86400:
                 raise ValueError('El inicio no puede ser más de 7 días anterior al monitoreo.')
-            db.execute('UPDATE sessions SET start=? WHERE id=?', (start, sid))
+            config = json.loads(s['config'])
+            config.pop('start_estimated_from_detection', None)
+            db.execute('UPDATE sessions SET start=?,config=? WHERE id=?',
+                       (start, json.dumps(config), sid))
         return self.session(sid)
+
+    def _outing_end_context(self, db, sid, end):
+        s = db.execute('SELECT * FROM sessions WHERE id=?', (sid,)).fetchone()
+        if not s:
+            raise LookupError('Sesión no encontrada.')
+        if s['source'] != 'microphone' or s['mode'] != 'absence':
+            raise ValueError('Sólo puedes ajustar el regreso de una ausencia real.')
+        if s['end'] is None:
+            raise ValueError('Termina la ausencia antes de corregir el regreso.')
+        recorded_end = max(s['end'], s['cursor'])
+        if end < s['start']:
+            raise ValueError('El regreso no puede ser anterior a la salida.')
+        if end > recorded_end:
+            raise ValueError('El regreso debe estar dentro del tiempo que quedó monitoreado.')
+        tail = db.execute("""SELECT id,start,end FROM episodes
+            WHERE session_id=? AND label!='sample' AND start>=? AND start<? ORDER BY start""",
+            (sid, end, recorded_end)).fetchall()
+        next_session = db.execute("""SELECT * FROM sessions
+            WHERE id!=? AND source='microphone' AND mode='absence' AND start>=?
+            ORDER BY start LIMIT 1""", (sid, recorded_end)).fetchone()
+        if next_session and next_session['start'] - recorded_end > 900:
+            next_session = None
+        return s, recorded_end, tail, next_session
+
+    def outing_end_preview(self, sid, end):
+        with self.lock:
+            s, recorded_end, tail, next_session = self._outing_end_context(self.db, sid, end)
+            first = tail[0]['start'] if tail else None
+            return dict(
+                session_id=sid,
+                end=end,
+                recorded_end=recorded_end,
+                tail_episode_count=len(tail),
+                first_tail_detection=first,
+                last_tail_detection=tail[-1]['end'] if tail else None,
+                next_session=(dict(id=next_session['id'], start=next_session['start'],
+                                   end=next_session['end']) if next_session else None),
+                can_move_to_next=bool(tail and next_session),
+            )
+
+    def set_outing_end(self, sid, end, action='exclude', next_start=None):
+        with self.tx() as db:
+            s, recorded_end, tail, next_session = self._outing_end_context(db, sid, end)
+            if action not in ('exclude', 'move_to_next'):
+                raise ValueError('Elige qué hacer con el tramo posterior al regreso.')
+            moved = 0
+            inferred = False
+            next_id = None
+            if action == 'move_to_next':
+                if not tail:
+                    raise ValueError('No hay sonidos posteriores que mover.')
+                if not next_session:
+                    raise ValueError('No hay una ausencia siguiente cercana a la cual pasar los sonidos.')
+                first = tail[0]['start']
+                boundary = first if next_start is None else next_start
+                if not end <= boundary <= first:
+                    raise ValueError('La segunda salida debe estar entre el regreso y la primera detección posterior.')
+                if boundary >= next_session['start']:
+                    raise ValueError('La segunda salida debe ser anterior al inicio del monitoreo siguiente.')
+                next_id = next_session['id']
+                rows = db.execute("""SELECT * FROM intervals WHERE session_id=?
+                    AND end>? AND start<? ORDER BY start,id""", (sid, boundary, recorded_end)).fetchall()
+                for row in rows:
+                    moved_start = max(row['start'], boundary)
+                    moved_end = min(row['end'], recorded_end)
+                    if moved_end <= moved_start:
+                        continue
+                    if row['start'] < moved_start:
+                        db.execute('UPDATE intervals SET end=? WHERE id=?', (moved_start, row['id']))
+                        db.execute("""INSERT INTO intervals(session_id,start,end,kind,reason)
+                            VALUES (?,?,?,?,?)""", (next_id, moved_start, moved_end,
+                                                     row['kind'], row['reason']))
+                    else:
+                        db.execute('UPDATE intervals SET session_id=?,end=? WHERE id=?',
+                                   (next_id, moved_end, row['id']))
+                moved = db.execute("""UPDATE episodes SET session_id=? WHERE session_id=?
+                    AND start>=? AND start<?""", (next_id, sid, boundary, recorded_end)).rowcount
+                db.execute("""UPDATE quality SET session_id=? WHERE session_id=?
+                    AND at>=? AND at<?""", (next_id, sid, boundary, recorded_end))
+                next_config = json.loads(next_session['config'])
+                inferred = next_start is None
+                if inferred:
+                    next_config['start_estimated_from_detection'] = True
+                else:
+                    next_config.pop('start_estimated_from_detection', None)
+                db.execute('UPDATE sessions SET start=?,config=? WHERE id=?',
+                           (boundary, json.dumps(next_config), next_id))
+            config = json.loads(s['config'])
+            config.setdefault('original_return_time', s['end'])
+            config['monitoring_end'] = recorded_end
+            db.execute('UPDATE sessions SET end=?,config=? WHERE id=?',
+                       (end, json.dumps(config), sid))
+        return dict(session=self.session(sid), moved_episodes=moved,
+                    next_session_id=next_id, next_start_estimated=inferred)
 
     def _interval(self, db, sid, start, end, kind, reason):
         if end-start < 0.00001:
@@ -203,15 +300,28 @@ class Store:
 
     def intervals(self, sid, now=None):
         s = self.session(sid)
-        rows = self.rows('SELECT start,end,kind,reason FROM intervals WHERE session_id=? ORDER BY start', (sid,))
-        if s['start'] < s['monitoring_start']:
-            rows.insert(0, dict(start=s['start'], end=s['monitoring_start'],
-                                kind='unknown', reason='Monitoreo iniciado después de la salida'))
         end = s['end'] if s['end'] is not None else (now or time.time())
-        if end-s['cursor'] > 0.00001:
-            rows.append(dict(start=s['cursor'], end=end,
-                             kind='paused' if s['status']=='paused' else 'unknown', reason='Sin análisis reciente'))
-        return rows
+        rows = self.rows('''SELECT start,end,kind,reason FROM intervals
+            WHERE session_id=? AND end>? AND start<? ORDER BY start,id''', (sid, s['start'], end))
+        result = []
+        cursor = s['start']
+        for row in rows:
+            start = max(cursor, row['start'], s['start'])
+            stop = min(end, row['end'])
+            if start-cursor > 0.00001:
+                reason = ('Monitoreo iniciado después de la salida'
+                          if cursor < s['monitoring_start'] else 'Audio no analizado')
+                result.append(dict(start=cursor, end=start, kind='unknown', reason=reason))
+            if stop-start > 0.00001:
+                result.append(dict(start=start, end=stop, kind=row['kind'], reason=row['reason']))
+                cursor = stop
+        if end-cursor > 0.00001 and (rows or s['cursor'] < end or s['start'] < s['monitoring_start']):
+            kind = 'paused' if s['status']=='paused' and s['end'] is None else 'unknown'
+            reason = ('Monitoreo iniciado después de la salida'
+                      if cursor < s['monitoring_start'] else
+                      'Pausa manual' if kind == 'paused' else 'Sin análisis reciente')
+            result.append(dict(start=cursor, end=end, kind=kind, reason=reason))
+        return result
 
     def summary(self, sid):
         s = self.session(sid)
@@ -219,7 +329,9 @@ class Store:
         totals = dict(quiet=0.0, detected=0.0, unknown=0.0, paused=0.0)
         for i in ints:
             totals[i['kind']] += i['end']-i['start']
-        eps = self.rows("SELECT start,end,review FROM episodes WHERE session_id=? AND label!='sample' ORDER BY start", (sid,))
+        end = s['end'] if s['end'] is not None else time.time()
+        eps = self.rows("""SELECT start,end,review FROM episodes WHERE session_id=?
+            AND label!='sample' AND start>=? AND start<? ORDER BY start""", (sid, s['start'], end))
         first = eps[0]['start'] if eps else None
         total = sum(totals.values())
         analyzed = totals['quiet']+totals['detected']
@@ -231,7 +343,10 @@ class Store:
                     longest_episode=max((e['end']-e['start'] for e in eps), default=0))
 
     def episodes(self, sid):
-        eps = self.rows('SELECT * FROM episodes WHERE session_id=? ORDER BY start DESC', (sid,))
+        s = self.session(sid)
+        end = s['end'] if s['end'] is not None else time.time()
+        eps = self.rows('''SELECT * FROM episodes WHERE session_id=?
+            AND start>=? AND start<? ORDER BY start DESC''', (sid, s['start'], end))
         for e in eps:
             e['clips'] = self.rows('SELECT id,seconds,available FROM clips WHERE episode_id=? ORDER BY created,id', (e['id'],))
             e['notification'] = self.one('SELECT state,attempts,error FROM notifications WHERE episode_id=?', (e['id'],))

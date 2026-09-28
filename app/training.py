@@ -16,12 +16,13 @@ def history(store):
     excluded = without_bark = 0
     for row in sessions:
         session = store.session(row['id'])
-        if session['finish_reason'] != 'manual' or any(
+        if session['finish_reason'] != 'manual' or session['config'].get('start_estimated_from_detection') or any(
                 session['config'].get(k) != config.get(k) for k in COMPARABLE):
             excluded += 1
             continue
         episodes = store.rows("""SELECT * FROM episodes WHERE session_id=?
-            AND review != 'other' ORDER BY start""", (session['id'],))
+            AND start>=? AND start<? AND review != 'other' ORDER BY start""",
+            (session['id'], session['start'], session['end']))
         sounds = [e for e in episodes if (e['corrected_label'] or e['label']) in VOCALIZATIONS]
         first_bark = next((e for e in sounds if (e['corrected_label'] or e['label']) == 'bark'), None)
         if any(e['review'] == 'uncertain' and (not first_bark or e['start'] <= first_bark['start']) for e in sounds):

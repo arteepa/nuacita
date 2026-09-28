@@ -163,6 +163,7 @@ details[open] > summary::after { transform: rotate(225deg); margin-bottom: -2px;
 .outing-glance dt { color: var(--muted); font-size: .6875rem; line-height: 15px; white-space: nowrap; }
 .outing-glance dd { margin: 0; color: var(--ink); font-size: .9375rem; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .absence-detail-location { margin: 1px 0 0; color: var(--muted); font-size: .75rem; line-height: 18px; }
+.timing-note { margin-top: 7px; color: var(--badge-ink); font-size: .75rem; line-height: 1.5; }
 .absence-detail-glance { width: 100%; flex-wrap: wrap; gap: 5px 12px; }
 .absence-detail-context { margin-top: 4px; color: var(--muted); font-size: .6875rem; line-height: 1.35; }
 .absence-detail-summary .timeline-key { margin-top: 13px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -225,7 +226,13 @@ details[open] > summary::after { transform: rotate(225deg); margin-bottom: -2px;
 .review-result, .note-saved, #settings-result { font-size: .8125rem; color: var(--forest); margin-left: 8px; }
 .check { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; font-weight: 400; margin-top: 16px; }
 .check small { display: block; margin-top: 4px; }
-.notes-details, .session-config { border-bottom: 1px solid var(--line); }
+.outing-start-details, .outing-end-details, .notes-details, .session-config { border-bottom: 1px solid var(--line); }
+.outing-start-details form, .outing-end-details form { padding: 8px 0 18px; }
+.outing-end-preview { margin-top: 16px; padding: 14px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--white); }
+.outing-end-preview p { color: var(--muted); font-size: .8125rem; line-height: 1.55; }
+.outing-end-preview label { margin-top: 14px; }
+.outing-end-preview .hint { margin: 8px 0 0; font-size: .75rem; }
+.outing-end-actions { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; margin-top: 14px; }
 .notes { padding: 8px 0; }
 .detail-actions { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
 .detail-actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .8125rem; }

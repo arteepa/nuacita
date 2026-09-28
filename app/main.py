@@ -88,6 +88,15 @@ class OutingStartInput(BaseModel):
     start: float=Field(ge=1)
 
 
+class OutingEndPreviewInput(BaseModel):
+    end: float=Field(ge=1)
+
+
+class OutingEndInput(OutingEndPreviewInput):
+    action: Literal['exclude','move_to_next']='exclude'
+    next_start: float | None=Field(default=None,ge=1)
+
+
 class TrainingFeedbackInput(BaseModel):
     state: Literal['calm','distress','unobserved']
 
@@ -221,7 +230,7 @@ def create_app(data_dir=None,detector=None):
         current=engine.status()
         return current | dict(training=training.active_status(store,current['active']),version=VERSION,notifications_configured=notifications.configured,
             notifications_enabled=notifications.configured and cfg['notifications'] and cfg['calibrated'],timezone=cfg['timezone'],
-            outing_start_editable=True)
+            outing_start_editable=True,outing_end_editable=True)
 
     @app.get('/api/devices')
     def get_devices():
@@ -316,6 +325,27 @@ def create_app(data_dir=None,detector=None):
             return store.set_outing_start(sid, body.start)
         except LookupError as exc:
             raise HTTPException(404, str(exc))
+
+    @app.post('/api/sessions/{sid}/end/preview')
+    def outing_end_preview(sid:str, body:OutingEndPreviewInput):
+        if body.end > time.time():
+            raise ValueError('El regreso no puede estar en el futuro.')
+        try:
+            return store.outing_end_preview(sid, body.end)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+
+    @app.put('/api/sessions/{sid}/end')
+    def outing_end(sid:str, body:OutingEndInput):
+        if body.end > time.time():
+            raise ValueError('El regreso no puede estar en el futuro.')
+        with engine.lock:
+            if engine.current:
+                raise ValueError('Termina la sesión en curso antes de corregir un regreso.')
+            try:
+                return store.set_outing_end(sid, body.end, body.action, body.next_start)
+            except LookupError as exc:
+                raise HTTPException(404, str(exc))
 
     @app.delete('/api/sessions/{sid}')
     def delete_session(sid:str):

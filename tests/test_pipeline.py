@@ -14,6 +14,7 @@ from app.audio import BLOCK_SECONDS, RATE, SAMPLES, Engine, Episodes, devices
 from app.main import create_app, retention
 from app.notifications import Notifications
 from app.store import Store
+from app import training
 
 
 class TestOnlyDetector:
@@ -114,6 +115,78 @@ def test_outing_start_api_is_available_during_and_after_session(client):
     client.post('/api/session/finish')
     assert client.put(path+'/start',json={'start':start+60}).status_code==200
     assert client.get(path).json()['summary']['seconds']['unknown']>=539
+
+
+def test_corrected_return_clips_summary_and_can_hide_tail(tmp_path):
+    store=Store(tmp_path)
+    session=store.create_session('microphone','absence',1000)
+    store.cover(session['id'],1000,1100,'quiet')
+    with store.tx() as db:
+        db.execute('''INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model)
+            VALUES ('tail',?,1090,1091,'bark',.8,1,'test')''', (session['id'],))
+    store.finish(session['id'],1100)
+    preview=store.outing_end_preview(session['id'],1050)
+    assert preview['tail_episode_count']==1
+    assert preview['can_move_to_next'] is False
+    store.set_outing_end(session['id'],1050)
+    assert store.summary(session['id'])['seconds']==dict(quiet=50,detected=0,unknown=0,paused=0)
+    assert store.summary(session['id'])['total']==50
+    assert store.episodes(session['id'])==[]
+    assert store.one("SELECT id FROM episodes WHERE id='tail'")['id']=='tail'
+
+
+def test_corrected_return_moves_tail_to_adjacent_outing_and_marks_estimated_start(tmp_path):
+    store=Store(tmp_path)
+    first=store.create_session('microphone','absence',1000)
+    store.cover(first['id'],1000,1090,'quiet')
+    store.cover(first['id'],1090,1091,'detected')
+    store.cover(first['id'],1091,1100,'quiet')
+    with store.tx() as db:
+        db.execute('''INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model)
+            VALUES ('tail',?,1090,1091,'bark',.8,1,'test')''', (first['id'],))
+        db.execute('''INSERT INTO notifications(id,episode_id,state,created,expires,next_try)
+            VALUES ('notice','tail','accepted',1090,1150,1090)''')
+        db.execute("INSERT INTO quality(session_id,at,kind,details) VALUES (?,1095,'level','{}')", (first['id'],))
+    store.finish(first['id'],1100)
+    second=store.create_session('microphone','absence',1102)
+    store.cover(second['id'],1102,1120,'quiet')
+    store.finish(second['id'],1120)
+
+    preview=store.outing_end_preview(first['id'],1050)
+    assert preview['can_move_to_next'] is True
+    assert preview['next_session']['id']==second['id']
+    result=store.set_outing_end(first['id'],1050,'move_to_next')
+    assert result['moved_episodes']==1
+    assert result['next_start_estimated'] is True
+    assert store.session(second['id'])['start']==1090
+    assert store.session(second['id'])['config']['start_estimated_from_detection'] is True
+    assert store.one("SELECT session_id FROM episodes WHERE id='tail'")['session_id']==second['id']
+    assert store.one("SELECT e.session_id FROM notifications n JOIN episodes e ON e.id=n.episode_id WHERE n.id='notice'")['session_id']==second['id']
+    assert store.one("SELECT session_id FROM quality WHERE kind='level'")['session_id']==second['id']
+    assert store.summary(first['id'])['total']==50
+    assert store.summary(second['id'])['total']==30
+    assert any(i['kind']=='unknown' and i['start']==1100 and i['end']==1102
+               for i in store.intervals(second['id']))
+    assert store.episodes(second['id'])[0]['id']=='tail'
+    assert second['id'] not in {sample['session_id'] for sample in training.history(store)['samples']}
+    assert training.history(store)['excluded_count']==1
+
+    store.set_outing_start(second['id'],1085)
+    assert 'start_estimated_from_detection' not in store.session(second['id'])['config']
+
+
+def test_outing_end_api_previews_and_applies_finished_absence(client):
+    store=client.app.state.store
+    session=store.create_session('microphone','absence',1000)
+    store.cover(session['id'],1000,1100,'quiet')
+    store.finish(session['id'],1100)
+    path=f"/api/sessions/{session['id']}/end"
+    preview=client.post(path+'/preview',json={'end':1050})
+    assert preview.status_code==200
+    assert preview.json()['tail_episode_count']==0
+    applied=client.put(path,json={'end':1050,'action':'exclude'})
+    assert applied.status_code==200
+    assert client.get(f"/api/sessions/{session['id']}").json()['summary']['total']==50
 
 
 def test_pause_and_recovery_are_not_silence(tmp_path):
