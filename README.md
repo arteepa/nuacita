@@ -6,7 +6,7 @@ Aplicación personal para Raspberry Pi 4 que registra posibles vocalizaciones du
 
 La versión desplegada es **0.3.0** (21 de septiembre de 2026 UTC) en una Raspberry Pi 4 ARM64 con Debian 13/Trixie. El contenedor, el modelo YAMNet, la persistencia, la captura con el micrófono iTalk-02, la reconexión USB, el acceso HTTPS privado mediante Tailscale y un aviso Web Push de prueba en iPhone ya fueron verificados.
 
-La detección aún no está calibrada con vocalizaciones reales de Nua. Siguen pendientes validar sensibilidad y falsos positivos, escuchar los recortes con ladridos/quejidos reales y comprobar los avisos automáticos de extremo a extremo. Consulta `docs/TESTING.md` para la evidencia y las pruebas pendientes, y `DEPLOY.md` para el estado exacto del servidor.
+La portada también ofrece la cámara Wyze en vivo, bajo demanda y por WebRTC privado. Ver `docs/CAMERA.md` para el uso y la operación. La detección aún no está calibrada con vocalizaciones reales de Nua. Siguen pendientes validar sensibilidad y falsos positivos, escuchar los recortes con ladridos/quejidos reales y comprobar los avisos automáticos de extremo a extremo. Consulta `docs/TESTING.md` para la evidencia y las pruebas pendientes, y `DEPLOY.md` para el estado exacto del servidor.
 
 ## Uso
 
@@ -16,7 +16,8 @@ La detección aún no está calibrada con vocalizaciones reales de Nua. Siguen p
 4. Escucha la muestra. Ajusta la posición y comprueba ruido, nivel y saturación. Si hay varios micrófonos, elige uno en **Ajustes**.
 5. Usa **Salimos**, **Pausar** y **Regresamos**. Sin una sesión activa no se graba. La interfaz no necesita mantenerse abierta.
 6. En **Ahora**, consulta el **Historial de ausencias** debajo de los controles de sesión; las prácticas se consultan en **Entrenamiento → Historial de entrenamientos**. Abre una sesión para escuchar sus sonidos. Los pendientes de la sesión activa o la última salida están en **Ajustes → Calibración**. Al guardar una clasificación, el sonido sale de los pendientes y sigue disponible en el detalle de su sesión, donde también puedes corregirlo. Despliega **Notas**, **Revisar** u **Opciones de sesión** para anotar, corregir, descargar o exportar. **Conservar** excluye los clips de la limpieza automática.
-7. Para recibir avisos en un iPhone, abre Nua por su dirección HTTPS privada en Safari, añádela a la pantalla de inicio y vuelve a abrirla desde su icono. En **Ajustes → Avisos al iPhone**, pulsa **Activar en este iPhone** y envía una prueba. Después de validar el detector, activa también los avisos automáticos y guarda los ajustes. Repite la activación en cada teléfono.
+7. En **Ausencias**, pulsa **Ver cámara** para abrir el video encima del historial y **Cerrar cámara** para dejar de verlo. Requiere Tailscale conectado; ver la cámara no inicia el monitor de audio.
+8. Para recibir avisos en un iPhone, abre Nua por su dirección HTTPS privada en Safari, añádela a la pantalla de inicio y vuelve a abrirla desde su icono. En **Ajustes → Avisos al iPhone**, pulsa **Activar en este iPhone** y envía una prueba. Después de validar el detector, activa también los avisos automáticos y guarda los ajustes. Repite la activación en cada teléfono.
 
 El servicio escucha sólo en localhost del servidor. Desde esta Mac:
 
@@ -39,6 +40,7 @@ Abre http://127.0.0.1:8087. El túnel usa la identidad SSH fijada y Tailscale. E
 - Resumen de tiempo sin detecciones, con detecciones, desconocido y pausado; intervalos sin doble conteo. Duraciones independientes de clips y episodios.
 - Historial SQLite, revisiones, notas, clips WAV, exportación JSON y descarga/borrado.
 - Diagnóstico y muestras de calidad persistidas aproximadamente cada 10 s, incluidas en la exportación.
+- Cámara Wyze de 360p visible bajo demanda mediante WebRTC, sin grabación de video.
 - Web Push opcional para iPhone (iOS 16.4 o posterior), con PWA instalada, suscripciones por dispositivo, caducidad y reintentos acotados. Nunca se envían clips a terceros.
 - Compose ARM64 sin privilegios, usuario dedicado, persistencia, límites, healthcheck, reinicio y logs acotados.
 
@@ -96,7 +98,7 @@ La detección todavía no está calibrada para Nua, la habitación ni el micróf
 
 La aceptación de un Web Push por el servicio de Apple no confirma que el iPhone lo mostró. Una conexión HTTP, una app no instalada, un navegador no compatible o un permiso denegado impiden activar el dispositivo; la propia sección **Avisos al iPhone** indica el paso que falta. Los avisos caducan al minuto y tienen reintentos acotados. En salidas reales, el primer episodio genera un aviso inmediato; después sólo una nueva detección pasados 30 minutos genera otro. Ese aviso resume los episodios y el porcentaje de audio analizado durante los últimos 30 minutos, marcando si el audio fue incompleto. Las prácticas mantienen un aviso por episodio. Perder o reemplazar la clave VAPID exige volver a activar cada iPhone.
 
-Retención de clips: 7 días / 512 MB inicialmente, contando originales y copias recortadas. Ambas versiones se conservan o eliminan juntas. El historial tiene retención manual; los clips conservados pueden exceder el límite y la captura de clips se interrumpe si quedan menos de 128 MiB libres. No existe respaldo externo. La app no escucha fuera de sesiones ni realiza diagnósticos, video, premios ni reproducción automática.
+Retención de clips: 7 días / 512 MB inicialmente, contando originales y copias recortadas. Ambas versiones se conservan o eliminan juntas. El historial tiene retención manual; los clips conservados pueden exceder el límite y la captura de clips se interrumpe si quedan menos de 128 MiB libres. No existe respaldo externo. La app no escucha fuera de sesiones ni realiza diagnósticos, grabación o análisis de video, premios ni reproducción automática.
 
 `GET /api/clips/{id}` ofrece el recorte cuando es posible; `?context=true` ofrece el original. Ambos admiten solicitudes HTTP Range para reproducción y búsqueda. `clips.seconds` en el historial/exportación sigue describiendo la duración original con contexto; el reproductor muestra la duración del archivo servido. Las copias `*.trim-v1.wav` son regenerables y no requieren migrar SQLite. El recorte detecta actividad acústica, no identifica a Nua ni aísla ladridos de otros sonidos o del ruido variable.
 

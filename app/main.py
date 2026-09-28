@@ -201,9 +201,9 @@ def create_app(data_dir=None,detector=None):
         response=await call_next(request)
         response.headers['X-Content-Type-Options']='nosniff'
         response.headers['Referrer-Policy']='no-referrer'
-        csp="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        csp="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src https://piserver.tail7d4b54.ts.net:9444; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         if host.split(':')[0] in ('localhost','127.0.0.1'):
-            csp="default-src 'self'; script-src 'self' http://localhost:8400; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' http://localhost:8400; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            csp="default-src 'self'; script-src 'self' http://localhost:8400; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' http://localhost:8400; frame-src https://piserver.tail7d4b54.ts.net:9444; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         response.headers['Content-Security-Policy']=csp
         response.headers['Cache-Control']='no-store'
         return response

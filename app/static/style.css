@@ -55,7 +55,9 @@ select { padding-right: 26px; }
   .secondary-nav h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
   .secondary-view .back-button, .secondary-view #view-probar > .page-heading, .secondary-view #view-calibracion > .page-heading, .secondary-view #view-consejos > .page-heading { display: none; }
   .secondary-view .view:not([hidden]) { padding-top: 20px; }
-  #view-bitacora, #view-entrenamiento { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  #view-bitacora { padding-bottom: calc(196px + env(safe-area-inset-bottom)); }
+  #view-entrenamiento { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  #view-bitacora.camera-idle .camera-toggle { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(128px + env(safe-area-inset-bottom)); width: 100%; min-height: 44px; padding-inline: 20px; justify-content: center; background: var(--paper); }
   #view-bitacora .session-panel.is-compact + .home-history { margin-top: 4px; }
   #view-bitacora .home-history .session-list { margin-top: 4px; }
   #start-controls, #training-start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -140,6 +142,10 @@ details[open] > summary::after { transform: rotate(225deg); margin-bottom: -2px;
 .capture-info summary { font-size: .75rem; font-weight: 400; }
 .capture-info .hint { margin: 0 0 8px; }
 .section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.camera-toggle { width: 100%; justify-content: center; margin-bottom: 8px; }
+.camera-panel { margin-top: 12px; }
+.camera-frame { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #000; }
+.camera-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .home-history { margin-top: 24px; }
 #calibration-detail { padding-block: 8px 20px; }
 .calibration-session-label { margin-top: 16px; }

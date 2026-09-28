@@ -33,3 +33,25 @@ services:
       options:
         max-size: "5m"
         max-file: "2"
+
+  camera:
+    image: bluenviron/mediamtx:1.21.1@sha256:5ce2a948eb68df06ce2e13870db8df8e30d516ac4dc40e04bfe8aee3bdf7be40
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    user: "10001:10001"
+    volumes:
+      - /etc/piserver/secrets/nuacita/camera-mediamtx.yml:/mediamtx.yml:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

@@ -198,6 +198,10 @@ La alerta de regreso vive antes de las vistas, con `role="alert"`, para conserva
 
 La ayuda distingue el aviso visual del envío al iPhone: el contador de regreso sólo se muestra en pantalla y no envía una notificación por tiempo. Los avisos por vocalización requieren activación, detector validado y suscripción; durante entrenamiento omiten la agrupación y sus envíos pendientes se cancelan al finalizar. **Cómo elegimos el tiempo** y **Cómo aumentar su tolerancia** mantienen la explicación en desplegables. La última práctica enlaza a Historial para revisar sonidos y anotar observaciones. El promedio se presenta como evidencia orientativa, nunca como tiempo seguro; la cámara y las señales observables conservan su lugar en la ayuda.
 
+### Cámara en vivo
+
+En Ausencias, **Ver cámara** es un botón de texto encima de **Iniciar Monitor**. En móvil ambos controles conservan su posición fija sobre el navbar. El cuadro WebRTC aparece después del panel de estado y antes del historial; el botón cambia a **Cerrar cámara**. El video se carga sólo al abrir y se desmonta al cerrar, cambiar de vista o dejar la app en segundo plano. La vista mantiene la proporción 16:9 y no altera la captura de audio.
+
 ### Cards / Containers
 
 La cabecera reúne en un solo punto el estado operativo y sustituye el indicador independiente de conexión. La captura conserva la explicación sólo cuando corresponde, sesión y duración, acciones y detalles desplegables; en el estado sano empieza directamente por los controles. En Ahora se conserva la tarjeta «Última ausencia» con fecha, duración, cobertura y resumen de la última ausencia terminada; el historial aparece debajo. Los pendientes permanecen en Ajustes → Calibración. Cada detalle conserva su título, fecha, duración, cobertura, sonidos y notas. Los registros son filas con separadores; la selección usa fondo tonal en escritorio.

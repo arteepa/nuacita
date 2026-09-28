@@ -50,6 +50,10 @@ curl -fsS http://127.0.0.1:8087/healthz
 
 El antiguo `python3 scripts/deploy.py` está deshabilitado para evitar sobrescribir el trabajo del Pi. Consulta `/etc/piserver/DEPLOY.md` antes de operar el servicio.
 
+## Cámara WebRTC (fase 1)
+
+La portada abre bajo demanda un flujo Wyze de 360p mediante el servicio `camera` de Compose. Ver `docs/CAMERA.md` para arquitectura, secreto y comprobación. La señalización HTTPS privada usa Tailscale Serve :9444 y los medios UDP usan la IP Tailscale :8189. No se modificó el servicio de audio ni su base de datos.
+
 ## Web Push opcional
 
 No requiere Pushover, una cuenta de desarrollador de Apple ni claves copiadas por el usuario. La aplicación genera una clave VAPID persistente. HTTPS de Tailscale Serve está autorizado y publica el proxy privado en el puerto 443. En cada iPhone: conectar Tailscale, abrir la dirección HTTPS, añadir Nua a la pantalla de inicio, abrirla desde su icono y pulsar **Activar en este iPhone**. Cada teléfono mantiene una suscripción independiente y puede retirarla desde Ajustes.

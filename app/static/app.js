@@ -7,6 +7,17 @@ let detail = null, online = false, lastSuccess = 0, busy = false, detailSignatur
 let statusReceivedAt = 0, listSignature = '', pushSubscription = null, lastConnectionProblem = null;
 let trainingHistory=null, trainingSignature='', trainingEdited=false;
 let historyReturnFocus=null;
+const CAMERA_URL='https://piserver.tail7d4b54.ts.net:9444/nua-cam/';
+function setCameraOpen(open) {
+  const panel=$('#camera-panel');
+  if(panel.hidden===!open) return;
+  const toggle=$('#camera-toggle');
+  panel.hidden=!open;
+  toggle.textContent=open?'Cerrar cámara':'Ver cámara';
+  toggle.setAttribute('aria-expanded',String(open));
+  if(open) $('#camera-frame').src=CAMERA_URL;
+  else $('#camera-frame').removeAttribute('src');
+}
 const noteDrafts=new Map(), reviewDrafts=new Map(), playbackContexts=new Set();
 function reviewValues(form) {
   const f=new FormData(form);
@@ -134,6 +145,7 @@ function historyOrigin(session) {
 }
 function view() {
   const route=routeState(),name=route.name;
+  if(name!=='bitacora') setCameraOpen(false);
   const linkedSession=name==='historial'?route.params.get('session'):null;
   if(name==='historial' && !linkedSession) {history.replaceState(null,'','#bitacora');view();return;}
   if(linkedSession) {selected=linkedSession;detailSignature='';}
@@ -184,6 +196,7 @@ function renderState() {
   $('#operation').textContent=active?(active.status==='paused'?'Sesión pausada':active.mode==='calibration'?'Prueba de micrófono':active.source==='wav'?'Analizando archivo':'Sesión activa'):'Sin sesión';
   $('#source-badge').hidden=active?.source!=='wav';
   $('#start-controls').hidden=!!active;
+  $('#view-bitacora').classList.toggle('camera-idle',!active);
   $('#active-controls').hidden=!active;
   $('#adjust-start-link').hidden=!state.outing_start_editable || !active || active.mode!=='absence' || active.source!=='microphone';
   if(active) $('#adjust-start-link').href=`#historial?session=${encodeURIComponent(active.id)}`;
@@ -745,6 +758,7 @@ $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),a
   form.elements.calibrated.checked=result.calibrated;form.elements.notifications.checked=result.notifications;
   message(body.calibrated&&!result.calibrated?'Ajustes guardados. El cambio de captura requiere volver a validar el detector.':'Ajustes guardados.');
 });};
+$('#camera-toggle').onclick=()=>setCameraOpen($('#camera-panel').hidden);
 $('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'absence'})});await poll();});
 $$('#training-proposals [data-training-choice]').forEach(button=>button.onclick=()=>{
   const proposal=trainingHistory?.recommendations;
@@ -814,7 +828,7 @@ $('#disable-push').onclick=()=>action($('#disable-push'),async()=>{
 $('#test-push').onclick=()=>action($('#test-push'),async()=>{const r=await api('/api/notifications/test',{method:'POST'});message(r.message);});
 window.addEventListener('beforeunload',e=>{if(noteDrafts.size||reviewDrafts.size){e.preventDefault();e.returnValue='';}});
 window.addEventListener('hashchange',view);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setCameraOpen(false);else poll();});
 window.addEventListener('online',poll);
 window.addEventListener('offline',()=>{online=false;renderState();});
 if('serviceWorker' in navigator && window.isSecureContext) serviceWorker().catch(()=>{});

@@ -1,5 +1,7 @@
 # Nua · Plan del MVP de monitoreo por audio
 
+> Nota de estado (2026-09-27): este es el plan original de audio. La fase 1 de cámara en vivo ya está implementada; ver `docs/CAMERA.md`. Las demás ideas de cámara son posibles pendientes sin definición.
+
 Documento de arranque para un proyecto nuevo de Codex. Fecha: 14 de septiembre de 2026.
 
 ## 1. Objetivo y decisiones
