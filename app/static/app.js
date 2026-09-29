@@ -8,15 +8,16 @@ let statusReceivedAt = 0, listSignature = '', pushSubscription = null, lastConne
 let trainingHistory=null, trainingSignature='', trainingEdited=false;
 let historyReturnFocus=null;
 const CAMERA_URL='https://piserver.tail7d4b54.ts.net:9444/nua-cam/';
-function setCameraOpen(open) {
+function setCameraOpen(open, restoreFocus=false) {
   const panel=$('#camera-panel');
   if(panel.hidden===!open) return;
   const toggle=$('#camera-toggle');
-  panel.hidden=!open;
-  toggle.textContent=open?'Cerrar cámara':'Ver cámara';
-  toggle.setAttribute('aria-expanded',String(open));
   if(open) $('#camera-frame').src=CAMERA_URL;
   else $('#camera-frame').removeAttribute('src');
+  panel.hidden=!open;
+  toggle.hidden=open;
+  toggle.setAttribute('aria-expanded',String(open));
+  if(!open && restoreFocus) toggle.focus();
 }
 const noteDrafts=new Map(), reviewDrafts=new Map(), playbackContexts=new Set();
 function reviewValues(form) {
@@ -196,7 +197,6 @@ function renderState() {
   $('#operation').textContent=active?(active.status==='paused'?'Sesión pausada':active.mode==='calibration'?'Prueba de micrófono':active.source==='wav'?'Analizando archivo':'Sesión activa'):'Sin sesión';
   $('#source-badge').hidden=active?.source!=='wav';
   $('#start-controls').hidden=!!active;
-  $('#view-bitacora').classList.toggle('camera-idle',!active);
   $('#active-controls').hidden=!active;
   $('#adjust-start-link').hidden=!state.outing_start_editable || !active || active.mode!=='absence' || active.source!=='microphone';
   if(active) $('#adjust-start-link').href=`#historial?session=${encodeURIComponent(active.id)}`;
@@ -758,7 +758,8 @@ $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),a
   form.elements.calibrated.checked=result.calibrated;form.elements.notifications.checked=result.notifications;
   message(body.calibrated&&!result.calibrated?'Ajustes guardados. El cambio de captura requiere volver a validar el detector.':'Ajustes guardados.');
 });};
-$('#camera-toggle').onclick=()=>setCameraOpen($('#camera-panel').hidden);
+$('#camera-toggle').onclick=()=>setCameraOpen(true);
+$('#camera-close').onclick=()=>setCameraOpen(false,true);
 $('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'absence'})});await poll();});
 $$('#training-proposals [data-training-choice]').forEach(button=>button.onclick=()=>{
   const proposal=trainingHistory?.recommendations;

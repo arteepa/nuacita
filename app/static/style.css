@@ -55,19 +55,16 @@ select { padding-right: 26px; }
   .secondary-nav h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
   .secondary-view .back-button, .secondary-view #view-probar > .page-heading, .secondary-view #view-calibracion > .page-heading, .secondary-view #view-consejos > .page-heading { display: none; }
   .secondary-view .view:not([hidden]) { padding-top: 20px; }
-  #view-bitacora { padding-bottom: calc(196px + env(safe-area-inset-bottom)); }
   #view-entrenamiento { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
-  #view-bitacora.camera-idle .camera-toggle { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(128px + env(safe-area-inset-bottom)); width: 100%; min-height: 44px; padding-inline: 20px; justify-content: center; background: var(--paper); }
-  #view-bitacora .session-panel.is-compact + .home-history { margin-top: 4px; }
   #view-bitacora .home-history .session-list { margin-top: 4px; }
-  #start-controls, #training-start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #training-start-controls { position: fixed; z-index: 11; inset-inline: 0; bottom: calc(62px + env(safe-area-inset-bottom)); padding: 8px 20px 10px; background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   #view-bitacora #start, #view-entrenamiento #training-start { width: 100%; max-width: 540px; margin: 0 auto; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
 }
 main { min-height: 0; }
 .view { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .page-heading { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 24px; min-height: 36px; }
 .session-panel { padding: 20px; border-radius: 14px; background: var(--white); }
-#view-bitacora .session-panel.is-compact { padding: 0; border-radius: 0; background: transparent; }
+#view-bitacora .session-panel.is-compact { padding: 16px; }
 #view-bitacora .session-panel.is-compact #start { width: 100%; background: var(--monitor); font-size: 1rem; line-height: 20px; font-weight: 700; }
 #view-entrenamiento .page-heading { margin-bottom: 4px; }
 #view-entrenamiento .training-panel { padding: 12px; }
@@ -142,8 +139,12 @@ details[open] > summary::after { transform: rotate(225deg); margin-bottom: -2px;
 .capture-info summary { font-size: .75rem; font-weight: 400; }
 .capture-info .hint { margin: 0 0 8px; }
 .section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.camera-toggle { width: 100%; justify-content: center; margin-bottom: 8px; }
-.camera-panel { margin-top: 12px; }
+.session-actions { display: grid; gap: 10px; }
+.camera-toggle { width: 100%; }
+.camera-panel { margin-top: 16px; }
+.camera-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.camera-panel-header h2 { font-size: .875rem; }
+.camera-close { color: var(--muted); }
 .camera-frame { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #000; }
 .camera-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .home-history { margin-top: 24px; }
