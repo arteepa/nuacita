@@ -19,6 +19,10 @@ function setCameraOpen(open, restoreFocus=false) {
   toggle.setAttribute('aria-expanded',String(open));
   if(!open && restoreFocus) toggle.focus();
 }
+const homePanel=$('#view-bitacora .session-panel');
+new ResizeObserver(() => {
+  $('#view-bitacora').style.setProperty('--home-panel-height',`${Math.ceil(homePanel.getBoundingClientRect().height)}px`);
+}).observe(homePanel);
 const noteDrafts=new Map(), reviewDrafts=new Map(), playbackContexts=new Set();
 function reviewValues(form) {
   const f=new FormData(form);

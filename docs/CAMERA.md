@@ -2,7 +2,7 @@
 
 La Wyze Cam v4 entrega `stream1` por RTSP en la red local: H.264, 640 × 360, 20 fps. MediaMTX 1.21.1 la lee bajo demanda y entrega WebRTC sin recodificar video. El iPhone reprodujo bien WebRTC en la prueba aislada; HLS tuvo retraso perceptible.
 
-La portada muestra **Iniciar Monitor** y **Ver cámara** en la misma tarjeta. Al abrir la cámara, la tarjeta crece y muestra el video dentro, con una **X** para cerrarlo y volver al estado inicial. Al cerrar la cámara, salir de la portada o dejar Nua en segundo plano, el iframe se desmonta y MediaMTX cierra la fuente tras 10 segundos sin lectores. Abrir la cámara no inicia una sesión de audio.
+En móvil, la tarjeta de controles permanece pegada al tabbar inferior. Muestra **Ver cámara** encima de **Iniciar Monitor**. Al abrir la cámara, la tarjeta crece hacia arriba y muestra el video dentro, con una **X** para cerrarlo; **Iniciar Monitor** permanece debajo del visor. Al cerrar la cámara, salir de la portada o dejar Nua en segundo plano, el iframe se desmonta y MediaMTX cierra la fuente tras 10 segundos sin lectores. Abrir la cámara no inicia una sesión de audio.
 
 ## Operación
 

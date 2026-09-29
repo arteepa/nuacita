@@ -141,7 +141,7 @@ details[open] > summary::after { transform: rotate(225deg); margin-bottom: -2px;
 .section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .session-actions { display: grid; gap: 10px; }
 .camera-toggle { width: 100%; }
-.camera-panel { margin-top: 16px; }
+.camera-panel { min-width: 0; }
 .camera-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .camera-panel-header h2 { font-size: .875rem; }
 .camera-close { color: var(--muted); }
@@ -312,6 +312,24 @@ dialog p { font-size: .875rem; color: var(--muted); }
   .notification-policy { grid-template-columns: 1fr 1fr; }
   .review-form .form-grid { grid-template-columns: 1fr; }
   .timeline-key { grid-template-columns: repeat(4, max-content); justify-content: space-between; }
+}
+@media (max-width: 699px) {
+  #view-bitacora { padding-bottom: calc(var(--home-panel-height, 160px) + 86px + env(safe-area-inset-bottom)); }
+  #view-bitacora .session-panel, #view-bitacora .session-panel.is-compact {
+    position: fixed;
+    z-index: 11;
+    inset-inline: 0;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 78px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 20px 10px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 14px 14px 0 0;
+  }
+  #view-bitacora .session-context, #view-bitacora .session-actions { max-width: 540px; margin-inline: auto; }
+  #view-bitacora #start-controls, #view-bitacora #active-controls { position: sticky; bottom: 0; z-index: 1; background: var(--white); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
