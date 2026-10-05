@@ -90,8 +90,7 @@ main { min-height: 0; }
 .monitor-status .session-context { width: 100%; padding-top: 14px; border-top: 1px solid var(--line); margin: 0; }
 .monitor-status .session-clock { align-items: center; }
 .monitor-status .elapsed { font-size: 1.125rem; }
-#view-monitor .session-panel { margin-top: auto; border: 1px solid var(--line); }
-#view-monitor .session-actions { gap: 12px; }
+.monitor-status .session-actions { width: 100%; gap: 12px; margin-top: 6px; }
 #view-monitor .button { min-height: 52px; }
 #view-monitor #adjust-start-link { margin-top: 8px; }
 .history-intro { margin-top: 4px; color: var(--muted); font-size: .8125rem; }
@@ -343,17 +342,7 @@ dialog p { font-size: .875rem; color: var(--muted); }
   .timeline-key { grid-template-columns: repeat(4, max-content); justify-content: space-between; }
 }
 @media (max-width: 699px) {
-  #view-monitor { min-height: calc(100dvh - 64px); padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
-  #view-monitor .session-panel {
-    position: sticky;
-    z-index: 9;
-    bottom: calc(62px + env(safe-area-inset-bottom));
-    max-height: calc(100dvh - 150px - env(safe-area-inset-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 14px;
-  }
-  #view-monitor #start-controls, #view-monitor #active-controls { position: sticky; bottom: 0; z-index: 1; background: var(--white); }
+  #view-monitor { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
