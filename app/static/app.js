@@ -19,10 +19,6 @@ function setCameraOpen(open, restoreFocus=false) {
   toggle.setAttribute('aria-expanded',String(open));
   if(!open && restoreFocus) toggle.focus();
 }
-const homePanel=$('#view-bitacora .session-panel');
-new ResizeObserver(() => {
-  $('#view-bitacora').style.setProperty('--home-panel-height',`${Math.ceil(homePanel.getBoundingClientRect().height)}px`);
-}).observe(homePanel);
 const noteDrafts=new Map(), reviewDrafts=new Map(), playbackContexts=new Set();
 function reviewValues(form) {
   const f=new FormData(form);
@@ -97,7 +93,7 @@ async function action(button, work) {
 }
 function routeState() {
   const [candidate,query='']=location.hash.slice(1).split('?');
-  const name=['bitacora','entrenamiento','historial','probar','ajustes','calibracion','consejos'].includes(candidate)?candidate:'bitacora';
+  const name=['monitor','bitacora','entrenamiento','historial','probar','ajustes','calibracion','consejos'].includes(candidate)?candidate:'monitor';
   return {name,params:new URLSearchParams(query)};
 }
 function currentView() {
@@ -138,7 +134,7 @@ function renderCalibrationSummary() {
 function historyOrigin(session) {
   const training=session?.mode==='training';
   const destination=training?'#entrenamiento':'#bitacora';
-  const label=training?'Entrenamientos':'Ausencias';
+  const label=training?'Entrenamientos':'Historial';
   const back=$('#back-history');
   back.href=destination;
   back.setAttribute('aria-label',`Volver a ${label.toLowerCase()}`);
@@ -150,7 +146,7 @@ function historyOrigin(session) {
 }
 function view() {
   const route=routeState(),name=route.name;
-  if(name!=='bitacora') setCameraOpen(false);
+  if(name!=='monitor') setCameraOpen(false);
   const linkedSession=name==='historial'?route.params.get('session'):null;
   if(name==='historial' && !linkedSession) {history.replaceState(null,'','#bitacora');view();return;}
   if(linkedSession) {selected=linkedSession;detailSignature='';}
@@ -191,10 +187,13 @@ function renderState() {
   const titles={idle:'Lista para salir',paused:'Captura en pausa',unknown:'Sin información',quiet:'Sin detecciones',detected:'Vocalizaciones detectadas'};
   const k=stale?'unknown':state.state;
   let visibleState=stale?'offline':k;
-  $('#state-title').textContent=stale?'Sin conexión':titles[k] || 'Sin información';
+  const title=stale?'Sin conexión':titles[k] || 'Sin información';
+  $('#state-title').textContent=title;
+  $('#monitor-title').textContent=title;
   $('#state-reason').textContent=stale?'No podemos confirmar el estado actual. El servidor podría seguir capturando; comprueba la conexión antes de iniciar otra sesión.':state.reason;
-  if(!stale && !state.model_ready) {visibleState='unknown';$('#state-title').textContent='Detector no disponible';$('#state-reason').textContent='Revisa el equipo en Ajustes → Probar audio.';}
-  $('#state-reason').hidden=!stale && !['unknown','paused'].includes(k) && state.model_ready;
+  if(!stale && !state.model_ready) {visibleState='unknown';$('#state-title').textContent='Detector no disponible';$('#monitor-title').textContent='Detector no disponible';$('#state-reason').textContent='Revisa el equipo en Ajustes → Probar audio.';}
+  $('#monitor-status').dataset.state=visibleState;
+  $('#monitor-mode').textContent=stale?'CONEXIÓN PERDIDA':!state.model_ready?'EQUIPO NO DISPONIBLE':!active?'EN ESPERA':active.status==='paused'?'EN PAUSA':active.mode==='training'?'PRÁCTICA EN CURSO':'CAPTURA EN CURSO';
   $('#app-status').classList.toggle('offline',stale);
   $('#state-dot').className=`state-dot ${visibleState}`;
   announceConnection(stale);
@@ -213,8 +212,7 @@ function renderState() {
   const seconds=active?Math.max(0,state.server_time-active.start+(Date.now()-statusReceivedAt)/1000):0;
   $('#elapsed').textContent=active?duration(seconds):'';
   $('.session-clock').hidden=!active;
-  $('#session-context').hidden=$('#state-reason').hidden && !active;
-  $('#view-bitacora .session-panel').classList.toggle('is-compact',!active && $('#session-context').hidden);
+  $('#session-context').hidden=!active;
   if(active?.mode==='training') $('#operation').textContent='Entrenamiento activo';
   renderTraining();
 }
@@ -262,7 +260,7 @@ function renderTraining() {
   $('#training-finish').disabled=stale;
   $('#training-adjust').hidden=suggested===0;
   $('#practice-heading').textContent=practice?'Práctica en curso':'Prepara una salida breve';
-  let blocked=active&&!practice?'Hay otra sesión en curso. Termínala en Ausencias antes de entrenar.':!state?.model_ready?'El detector no está disponible. Revisa Ajustes → Probar audio.':stale?'Sin conexión: no podemos confirmar la captura.':suggested===0?'La vocalización más temprana fue inmediata. Revisa el episodio antes de planear una ausencia.':'';
+  let blocked=active&&!practice?'Hay otra sesión en curso. Termínala en Monitor antes de entrenar.':!state?.model_ready?'El detector no está disponible. Revisa Ajustes → Probar audio.':stale?'Sin conexión: no podemos confirmar la captura.':suggested===0?'La vocalización más temprana fue inmediata. Revisa el episodio antes de planear una ausencia.':'';
   $('#training-blocked').hidden=!blocked; $('#training-blocked').textContent=blocked;
   $('#training-push').textContent=state?.notifications_enabled?'Avisos de vocalización en iPhone registrados.':'Avisos de vocalización sólo en la app.';
   $('#training-push-link').hidden=!!state?.notifications_enabled;
@@ -645,7 +643,7 @@ async function poll() {
     lastActive=next.active?.id||null;
     renderState();renderSessions();renderCalibrationSummary();
     if(selected && ['calibracion','historial'].includes(currentView())) await loadDetail();
-  } catch(e) {online=false;renderState();renderTraining(); if(!state) {$('#state-title').textContent='Sin conexión';$('#state-reason').textContent=e.message;$('#state-reason').hidden=false;$('#session-context').hidden=false;$('#app-status').classList.add('offline');$('#state-dot').className='state-dot offline';announceConnection(true);$('#start').disabled=true;}}
+  } catch(e) {online=false;renderState();renderTraining(); if(!state) {$('#state-title').textContent='Sin conexión';$('#monitor-title').textContent='Sin conexión';$('#monitor-mode').textContent='CONEXIÓN PERDIDA';$('#monitor-status').dataset.state='offline';$('#state-reason').textContent=e.message;$('#app-status').classList.add('offline');$('#state-dot').className='state-dot offline';announceConnection(true);$('#start').disabled=true;}}
   finally {busy=false;}
 }
 async function diagnostics() {
