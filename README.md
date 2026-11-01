@@ -1,5 +1,12 @@
 # Nua · Bitácora de audio
 
+## Continuación con Claude Code
+
+Las reglas compartidas están en [AGENTS.md](AGENTS.md) y el contexto actualizado
+en [docs/CONTEXT.md](docs/CONTEXT.md). Inicia con `./scripts/claude-code.sh` para
+cargar las reglas explícitamente, sin `CLAUDE.md`. La copia principal sigue en
+el Pi; la Mac conserva trabajo anterior y no debe copiarse encima del servidor.
+
 Aplicación personal para Raspberry Pi 4 que registra posibles vocalizaciones durante ausencias y permite revisar los clips desde una web móvil en español. El audio se procesa localmente: los avisos sólo contienen texto. El silencio no demuestra calma y el modelo no identifica a Nua.
 
 ## Estado actual

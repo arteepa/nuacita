@@ -9,3 +9,16 @@
 - Ejecuta las pruebas en un contenedor aislado: `./scripts/test_on_pi.sh`. Nunca montes datos reales ni `/dev/snd` en pruebas, ni ejecutes `verify_deployment.py` contra producción sin que se hayan pedido pruebas que crean datos.
 - Verifica salud, modelo listo y acceso privado después de aplicar. No envíes avisos Push ni empieces a grabar para probar un cambio salvo que se haya solicitado.
 - Codex usa la suscripción de ChatGPT del usuario; no configures API keys ni permisos sin restricciones. No ejecutes el agente como root.
+
+## Contexto compartido entre agentes
+
+- Al comenzar, lee `docs/CONTEXT.md`; conserva allí las decisiones, preferencias,
+  estado y pendientes que necesite el siguiente agente. Consulta la documentación
+  de la copia principal del Pi: la documentación/código antiguos de la Mac pueden
+  estar desactualizados.
+- Las reglas de este archivo aplican a Codex, Claude Code y otros agentes.
+  No crees `CLAUDE.md` ni dependas de memoria privada de una herramienta.
+- Para iniciar Claude Code con estas reglas cargadas expresamente, ejecuta
+  `./scripts/claude-code.sh` desde la copia donde vayas a trabajar. En la Mac,
+  opera la copia principal por SSH con la identidad fijada; el iniciador no
+  sincroniza código ni aplica cambios al servicio.
