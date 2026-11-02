@@ -153,3 +153,7 @@ Actualizar este documento y la guía correspondiente al cambiar una decisión.
 Mantener las reglas en `AGENTS.md`; no crear `CLAUDE.md`. El iniciador
 `scripts/claude-code.sh` carga las reglas expresamente y no depende de que el
 agente descubra archivos de instrucciones por nombre.
+
+## Mantenimiento del host y backups — 2026-11-01
+
+Respaldo consistente y verificación externa antes de poda instalados; timer persistente diario 06:15 reemplaza cron. Ver DEPLOY.md. Se comprobaron DB remota y WAV, y pasaron 59 pruebas aisladas. El firewall del host admite SSH solo por Tailscale; conserva audio/cámara privados. No cambiar datos UID/GID 10001 ni VAPID.

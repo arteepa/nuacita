@@ -103,3 +103,10 @@ Se ejecutaron 47 pruebas en el contenedor aislado y la verificación sintáctica
 ## Progresión de entrenamiento, 2026-09-24 UTC
 
 Aplicada directamente en el Pi con `python3 scripts/apply_on_pi.py` tras comprobar que no había práctica activa. Copia SQLite consistente previa a la migración `data/backups/before-apply-20260924T165517865091Z.db`; copia de la aplicación final `data/backups/before-apply-20260924T165944274841Z.db`. Ambas verificadas con integridad `ok`. La tabla `training_feedback` se creó al arrancar; no se iniciaron sesiones reales ni se enviaron avisos para probar. Pasaron 52 pruebas aisladas; Docker quedó saludable, modelo listo, `/api/training` respondió por localhost y la interfaz nueva por HTTPS privado.
+
+
+## Respaldo verificado y timer persistente — 2026-11-01
+
+El trabajo diario pasó del crontab de pablo a `piserver-backup-nuacita.timer` (06:15 America/Hermosillo, Persistent=true; reintentos a los 15 minutos, hasta cuatro por dos horas). `respaldo-diario.sh` ejecuta `scripts/respaldo_verificado.py`: bloqueo exclusivo, copia SQLite consistente e íntegra, envío a la ruta Dropbox existente, descarga y SHA256, copia y comprobación de WAV con rclone, recibo atómico `backups/backup-status.json` y solo entonces poda local de más de 30 días. No borra copias externas ni incluye VAPID o secretos. Logs en `journalctl -u piserver-backup-nuacita`.
+
+Verificación: copia real externa y clips comprobados; 59 pruebas aisladas aprobadas. No se cambió el servicio de audio, iniciaron sesiones ni enviaron Push. Una copia privada local de código/modelo y VAPID se guarda en el checkpoint del host; no es respaldo externo ni demuestra reconstrucción completa.
