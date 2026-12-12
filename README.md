@@ -1,25 +1,38 @@
 # Nua · Bitácora de audio
 
-Aplicación personal para Raspberry Pi 4: registra vocalizaciones durante sesiones de ausencia y permite revisar clips desde una web móvil en español. El audio se procesa localmente. El silencio no demuestra calma y el modelo no identifica a Nua.
+## Continuación con Claude Code
+
+Las reglas compartidas están en [AGENTS.md](AGENTS.md) y el contexto actualizado
+en [docs/CONTEXT.md](docs/CONTEXT.md). Inicia con `./scripts/claude-code.sh` para
+cargar las reglas explícitamente, sin `CLAUDE.md`. La copia principal sigue en
+el Pi; la Mac conserva trabajo anterior y no debe copiarse encima del servidor.
+
+Aplicación personal para Raspberry Pi 4 que registra posibles vocalizaciones durante ausencias y permite revisar los clips desde una web móvil en español. El audio se procesa localmente: los avisos sólo contienen texto. El silencio no demuestra calma y el modelo no identifica a Nua.
+
+## Estado actual
+
+La versión desplegada es **0.3.0** (21 de septiembre de 2026 UTC) en una Raspberry Pi 4 ARM64 con Debian 13/Trixie. El contenedor, el modelo YAMNet, la persistencia, la captura con el micrófono iTalk-02, la reconexión USB, el acceso HTTPS privado mediante Tailscale y un aviso Web Push de prueba en iPhone ya fueron verificados.
+
+La detección aún no está calibrada con vocalizaciones reales de Nua. Siguen pendientes validar sensibilidad y falsos positivos, escuchar los recortes con ladridos/quejidos reales y comprobar los avisos automáticos de extremo a extremo. Consulta `docs/TESTING.md` para la evidencia y las pruebas pendientes, y `DEPLOY.md` para el estado exacto del servidor.
 
 ## Uso
 
 1. Abre la aplicación y entra a **Ajustes → Probar audio**.
-2. Sin micrófono puedes ejecutar **Prueba de silencio** o cargar un WAV (PCM o un formato que FFmpeg pueda leer, hasta 40 MB y 20 minutos). Estas sesiones llevan la etiqueta **Prueba**.
+2. Sin micrófono puedes ejecutar **Prueba de silencio** o cargar un WAV (hasta 40 MB y 20 minutos; la entrada debe ser un WAV que FFmpeg pueda leer). Estas sesiones llevan la etiqueta **Prueba** y su detalle se abre al iniciarlas.
 3. Conecta el micrófono USB a la Raspberry. Pulsa **Buscar micrófono** y **Grabar prueba de 20 s**. La captura de calibración conserva una muestra aunque no haya eventos.
 4. Escucha la muestra. Ajusta la posición y comprueba ruido, nivel y saturación. Si hay varios micrófonos, elige uno en **Ajustes**.
 5. Usa **Salimos**, **Pausar** y **Regresamos**. Sin una sesión activa no se graba. La interfaz no necesita mantenerse abierta.
-6. En **Ahora**, escucha y cataloga los sonidos pendientes de la sesión activa o la última salida. Al guardar una clasificación, el sonido se archiva y continúa disponible en **Historial**, donde también puedes corregirlo. Despliega **Notas**, **Revisar** u **Opciones de sesión** para anotar, corregir o exportar. **Conservar** excluye clips de la limpieza automática.
+6. En **Ahora**, consulta el **Historial de ausencias** debajo de los controles de sesión; las prácticas se consultan en **Entrenamiento → Historial de entrenamientos**. Abre una sesión para escuchar sus sonidos. Los pendientes de la sesión activa o la última salida están en **Ajustes → Calibración**. Al guardar una clasificación, el sonido sale de los pendientes y sigue disponible en el detalle de su sesión, donde también puedes corregirlo. Despliega **Notas**, **Revisar** u **Opciones de sesión** para anotar, corregir, descargar o exportar. **Conservar** excluye los clips de la limpieza automática.
 7. Para recibir avisos en un iPhone, abre Nua por su dirección HTTPS privada en Safari, añádela a la pantalla de inicio y vuelve a abrirla desde su icono. En **Ajustes → Avisos al iPhone**, pulsa **Activar en este iPhone** y envía una prueba. Después de validar el detector, activa también los avisos automáticos y guarda los ajustes. Repite la activación en cada teléfono.
 
-El primer despliegue se liga a localhost del servidor. Desde esta Mac:
+El servicio escucha sólo en localhost del servidor. Desde esta Mac:
 
 ```sh
 cd /Users/pablo/code/nuacita
 ./scripts/tunnel.sh
 ```
 
-Abre http://127.0.0.1:8087. El túnel usa la identidad SSH fijada y Tailscale. La dirección localhost corresponde a la Mac; no funciona directamente desde el iPhone. Consulta `DEPLOY.md` para el acceso remoto vigente.
+Abre http://127.0.0.1:8087. El túnel usa la identidad SSH fijada y Tailscale. Esa dirección localhost corresponde a la Mac; en el iPhone se usa la dirección HTTPS privada documentada en `DEPLOY.md`, con Tailscale conectado. No hay exposición pública mediante Funnel ni autenticación propia de la aplicación.
 
 ## Qué está implementado
 
@@ -38,6 +51,24 @@ Abre http://127.0.0.1:8087. El túnel usa la identidad SSH fijada y Tailscale. L
 
 ## Desarrollo
 
+El código se edita directamente en piserver. Desde esta Mac ejecuta `./scripts/pi-code.sh` para abrir Codex en una sesión persistente de tmux. Consulta [el flujo de edición directa](docs/DIRECT_EDIT.md). El despliegue antiguo desde Mac está deshabilitado.
+
+### Entrenamiento
+
+La pestaña **Entrenamiento** permite preparar una práctica breve con **Salimos** y terminarla con **Regresamos**. Guarda el objetivo al iniciar, muestra una cuenta regresiva y conserva la práctica en Historial. No se pausa una práctica: al volver, se termina y la siguiente salida empieza una sesión nueva.
+
+El promedio usa el primer episodio etiquetado como ladrido de las últimas 20 sesiones reales terminadas (ausencias y prácticas), con el mismo micrófono, ubicación y sensibilidad. Respeta las correcciones y excluye pruebas, sesiones interrumpidas, pausas y huecos anteriores al primer ladrido; sólo tolera hasta un segundo de arranque sin análisis. Las detecciones pendientes se incluyen como provisionales y se muestra cuántas están confirmadas como Nua. Las salidas sin ladrido no cuentan como cero ni prueban calma.
+
+El regreso sugerido es un 20% anterior al primer sonido elegible más temprano, incluidos aullidos y quejidos, hasta 3600 s. Es una regla orientativa del producto, no un umbral clínico. Sin datos se propone un máximo de 10 s; se puede acortar. Una vocalización inmediata impide proponer una salida y remite a practicar preparativos. No se aumenta automáticamente la duración a partir del silencio. El objetivo y la referencia quedan guardados en `sessions.config.training_plan`, sin cambiar la estructura de SQLite.
+
+Si una revisión marca como incierto un sonido anterior al primer ladrido, se excluye esa sesión de la referencia: no se usa un ladrido posterior para aparentar una mayor tolerancia.
+
+Durante una práctica, la primera posible vocalización mantiene visible **Regresa con calma**, incluso al cambiar de pestaña o cuando deja de detectarse sonido. La cuenta regresiva se recupera tras recargar y muestra **Es momento de volver** al llegar al objetivo; este aviso de tiempo sólo aparece en la app. Las vocalizaciones sí generan Web Push si los avisos automáticos y la validación están activados y hay un iPhone suscrito. En entrenamiento se avisa por episodio sin la espera de agrupación de ausencias. Un envío pendiente se cancela si la práctica terminó. La entrega al teléfono y la latencia dependen del servicio Push; no esperar una alerta para volver si la cámara muestra malestar.
+
+`GET /api/training` devuelve promedio, muestra, exclusiones y sugerencia. `POST /api/sessions` acepta `mode: "training"` y `training_seconds` opcional (entero de 1 hasta la sugerencia vigente); los valores excesivos se rechazan. `GET /api/status` incluye el objetivo y la primera posible vocalización del entrenamiento activo.
+
+Las orientaciones de salidas breves y regreso antes del malestar se apoyan en el [Manual veterinario Merck](https://www.merckvetmanual.com/behavior/behavior-of-dogs/behavior-problems-of-dogs), consultado el 18 de septiembre de 2026. El porcentaje del margen no proviene de esa guía.
+
 Python 3.11 en Linux ARM64 es el entorno de inferencia verificado. La Mac puede ejecutar las pruebas de lógica con un detector determinista definido **sólo en tests**. La aplicación no sustituye automáticamente el modelo real por ese detector.
 
 ```sh
@@ -52,20 +83,39 @@ En macOS, si no hay runtime TFLite, la web muestra el detector no disponible. La
 ## Estructura
 
 - `app/audio.py`: selección ALSA, captura, inferencia, episodios y clips.
+- `app/clips.py`: recorte no destructivo para reproducción, caché y rutas de los archivos de audio.
 - `app/store.py`: SQLite y cobertura temporal.
 - `app/main.py`: API, importación, limpieza y ciclo de vida.
 - `app/notifications.py`: claves VAPID, suscripciones Web Push y registro de envíos.
 - `app/static/`: interfaz, estilos y tipografía autoalojada.
 - `tests/`: pruebas con datos temporales. No contienen grabaciones privadas.
-- `scripts/deploy.py`: despliegue que consulta la guía vigente por SSH.
+- `scripts/pi-code.sh`: abre Codex en el Pi mediante SSH y tmux.
+- `scripts/apply_on_pi.py`: respalda SQLite y aplica cambios cuando no hay sesión activa.
+- `scripts/test_on_pi.sh`: pruebas aisladas en Docker sin datos reales.
+- `scripts/deploy.py`: comando antiguo bloqueado para evitar sobrescribir el Pi.
+- `scripts/smoke.py`: prueba de extremo a extremo con muestras públicas preparadas localmente.
+- `scripts/verify_deployment.py`: pruebas históricas que crean sesiones en la app; requieren autorización para usar datos reales.
 - `docs/TESTING.md`: evidencia, muestras públicas y pruebas pendientes.
 
 ## Límites
 
 La detección todavía no está calibrada para Nua, la habitación ni el micrófono. No identifica individuos ni ansiedad. El audio fuera de alcance y los quejidos suaves pueden pasar inadvertidos. Tras reiniciar el servicio se cierra cualquier sesión interrumpida y se requiere iniciar otra manualmente, para no grabar sin que lo sepas. Los parámetros cambian sólo sin sesión activa. Cambiar dispositivo, ubicación o sensibilidad desactiva la validación y los avisos.
 
-La aceptación de un Web Push por el servicio de Apple no confirma que el iPhone lo mostró. Una conexión HTTP, una app no instalada, un navegador no compatible o un permiso denegado impiden activar el dispositivo; la propia sección **Avisos al iPhone** indica el paso que falta. Perder o reemplazar la clave VAPID exige volver a activar cada iPhone.
+La aceptación de un Web Push por el servicio de Apple no confirma que el iPhone lo mostró. Una conexión HTTP, una app no instalada, un navegador no compatible o un permiso denegado impiden activar el dispositivo; la propia sección **Avisos al iPhone** indica el paso que falta. Los avisos caducan al minuto, tienen reintentos acotados y se agrupan por defecto durante 120 segundos. Perder o reemplazar la clave VAPID exige volver a activar cada iPhone.
 
 Retención de clips: 7 días / 512 MB inicialmente, contando originales y copias recortadas. Ambas versiones se conservan o eliminan juntas. El historial tiene retención manual; los clips conservados pueden exceder el límite y la captura de clips se interrumpe si quedan menos de 128 MiB libres. No existe respaldo externo. La app no escucha fuera de sesiones ni realiza diagnósticos, video, premios ni reproducción automática.
 
 `GET /api/clips/{id}` ofrece el recorte cuando es posible; `?context=true` ofrece el original. Ambos admiten solicitudes HTTP Range para reproducción y búsqueda. `clips.seconds` en el historial/exportación sigue describiendo la duración original con contexto; el reproductor muestra la duración del archivo servido. Las copias `*.trim-v1.wav` son regenerables y no requieren migrar SQLite. El recorte detecta actividad acústica, no identifica a Nua ni aísla ladridos de otros sonidos o del ruido variable.
+
+## Vista de diseño con datos reales
+
+Copiar una instantánea consistente del Pi y abrirla con el frontend local:
+
+```sh
+.venv/bin/python scripts/sync_design_data.py
+.venv/bin/python scripts/design_preview.py
+```
+
+Abrir `http://127.0.0.1:8093/#bitacora`. La copia incluye historial, revisiones, notas y los clips originales todavía disponibles. La transferencia usa SSH con la identidad fijada y SQLite Backup; no detiene ni modifica la aplicación del Pi. No copia la clave VAPID ni las suscripciones de los teléfonos. Si retención elimina un clip durante la transferencia, se registra como no disponible en la copia.
+
+Cada instantánea se conserva en `data/design-snapshots/`; la vista usa una copia editable independiente en `data/design-preview/`. Ambas quedan fuera de Git. Las revisiones y notas que guardes aquí sólo cambian esa copia. El micrófono, el análisis de archivos, los avisos y los trabajos de fondo están desactivados. Para tomar otra instantánea, ejecutar de nuevo la sincronización y reiniciar la vista. Para volver a la copia base sin perder una iteración, detener la vista y mover su directorio editable a otro nombre antes de iniciarla otra vez.

@@ -213,7 +213,7 @@ def test_stale_notifications_expire_without_sending(tmp_path,monkeypatch):
     n=Notifications(store)
     n.subscribe('https://web.push.apple.com/'+('A'*48),'B'*87,'C'*22)
     cfg=store.config()|dict(calibrated=True,notifications=True)
-    n.enqueue(eid,'bark',time.time()-100,'training',cfg)
+    n.enqueue(eid,'bark',time.time()-100,cfg)
     calls=[];monkeypatch.setattr(n,'_deliver',lambda subscription,payload,ttl:calls.append(payload))
     n.run_once()
     assert calls==[]
@@ -227,12 +227,12 @@ def test_webpush_subscription_delivery_and_deep_link(tmp_path,monkeypatch):
     n.subscribe(endpoint,'B'*87,'C'*22,'iPhone de prueba')
     assert n.configured is True
     assert len(base64.urlsafe_b64decode(n.public_key+'=='))==65
-    s=store.create_session('microphone','training',time.time())
+    s=store.create_session('microphone','absence',time.time())
     with store.tx() as db:
         db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
                    ('episode',s['id'],time.time(),time.time()+1,'howl',.8,1,'test'))
     store.set_config({'calibrated':True,'notifications':True})
-    n.enqueue('episode','howl',time.time(),'training',store.config())
+    n.enqueue('episode','howl',time.time(),store.config())
     sent=[]
     monkeypatch.setattr(n,'_deliver',lambda subscription,payload,ttl:sent.append((subscription,payload,ttl)))
     n.run_once()
@@ -242,6 +242,40 @@ def test_webpush_subscription_delivery_and_deep_link(tmp_path,monkeypatch):
     assert f"session={s['id']}&episode=episode" in sent[0][1]['url']
     assert sent[0][2]>0
     assert store.one('SELECT state FROM notifications')['state']=='accepted'
+
+
+def test_notification_frequency_can_group_or_send_every_episode(tmp_path):
+    store=Store(tmp_path)
+    notifications=Notifications(store)
+    notifications.subscribe('https://web.push.apple.com/'+('A'*48),'B'*87,'C'*22)
+    session=store.create_session('microphone','absence',time.time())
+    with store.tx() as db:
+        for eid in ('first','grouped','every'):
+            db.execute('INSERT INTO episodes(id,session_id,start,end,label,score,detected_seconds,model) VALUES (?,?,?,?,?,?,?,?)',
+                       (eid,session['id'],time.time(),time.time()+1,'bark',.8,1,'test'))
+    grouped=store.config()|dict(calibrated=True,notifications=True,notification_mode='grouped',notification_group_seconds=120)
+    notifications.enqueue('first','bark',time.time(),grouped)
+    notifications.enqueue('grouped','bark',time.time(),grouped)
+    every=grouped|dict(notification_mode='every_episode')
+    notifications.enqueue('every','bark',time.time(),every)
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('first',))['state']=='pending'
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('grouped',))['state']=='suppressed'
+    assert store.one('SELECT state FROM notifications WHERE episode_id=?',('every',))['state']=='pending'
+
+
+def test_training_session_has_frozen_plan_and_cannot_pause(client):
+    assert client.get('/api/training').json()['sample_count']==0
+    response=client.post('/api/sessions',json={'mode':'training','training_seconds':5})
+    assert response.status_code==201
+    session=response.json()
+    assert session['config']['training_plan']['target_seconds']==5
+    assert client.get('/api/status').json()['training']['session_id']==session['id']
+    assert client.post('/api/session/pause').status_code==409
+    assert client.post('/api/sessions',json={'mode':'absence'}).status_code==409
+    assert client.post('/api/session/finish').status_code==200
+    assert client.get('/api/status').json()['training'] is None
+    assert client.post('/api/sessions',json={'mode':'training','training_seconds':3601}).status_code==422
+    assert client.post('/api/sessions',json={'mode':'absence','training_seconds':5}).status_code==422
 
 
 def test_webpush_api_registration_and_pwa_assets(client):
@@ -298,3 +332,24 @@ def test_unix_timestamp_precision_does_not_create_false_gaps(tmp_path):
     summary=store.summary(s['id'])
     assert summary['seconds']['unknown']==0
     assert summary['gaps_before_first'] is False
+
+
+def test_history_cards_match_session_detail(tmp_path):
+    app=create_app(tmp_path, detector=TestOnlyDetector())
+    store=app.state.store
+    store.set_config({'location':'Sala'})
+    s=store.create_session('microphone','absence',100)
+    store.cover(s['id'],100,110,'quiet')
+    store.cover(s['id'],110,113,'detected')
+    store.cover(s['id'],115,120,'quiet')
+    store.finish(s['id'],120)
+    client=TestClient(app)
+    regular=client.get('/api/sessions').json()[0]
+    card=client.get('/api/sessions?cards=true').json()[0]
+    detail=client.get('/api/sessions/'+s['id']).json()
+    assert 'intervals' not in regular and 'config' not in regular
+    assert card['config']=={'location':'Sala'}
+    assert card['summary']==detail['summary']
+    assert card['intervals']==[{k:i[k] for k in ('start','end','kind')}
+                               for i in detail['intervals'] if i['kind']!='quiet']
+    assert {i['kind'] for i in card['intervals']}=={'detected','unknown'}

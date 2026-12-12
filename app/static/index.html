@@ -10,30 +10,61 @@
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
-<!-- THESIS: Una app de bolsillo: estado, una acción y sonidos. Dirección fijada por el pedido de mínima cantidad de elementos.
-OWN-WORLD: Blanco frío, tinta grafito, acento verde pino; tipografía de sistema y filas compactas.
-STORY: Ver la captura, iniciar o terminar una ausencia y escuchar; el historial y la configuración tienen su propio lugar.
-FIRST VIEWPORT: Cabecera de 64 px con estado discreto, acción en un bloque breve, últimos episodios debajo, tres destinos al pie en móvil.
+<!-- THESIS: Una app de bolsillo: estado, una acción e historial de ausencias. Dirección fijada por el pedido de mínima cantidad de elementos.
+OWN-WORLD: Fondo verde-negro, superficies carbón verdosas, acento verde menta; tipografía de sistema y filas compactas.
+STORY: Ver la captura, iniciar o terminar una ausencia y consultar las ausencias; la calibración vive en Ajustes.
+FIRST VIEWPORT: Cabecera de 64 px con estado discreto, acción en un bloque breve, historial de ausencias debajo, tres destinos al pie en móvil.
 FORM: Control móvil de una columna, código directo; brief del usuario, sin comp raster.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
 <header class="header"><a class="brand" href="#bitacora" aria-label="Nua, inicio">nua<span>.</span></a><div id="app-status" class="app-status"><span id="state-dot" class="state-dot" aria-hidden="true"></span><h1 id="state-title">Conectando</h1></div><span id="connection-announcement" class="sr-only" role="status"></span></header>
 <nav class="nav" aria-label="Principal">
-<a href="#bitacora" data-view="bitacora" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>Ahora</span></a>
-<a href="#historial" data-view="historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2"/></svg><span>Historial</span></a>
+<a href="#bitacora" data-view="bitacora" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h12M4 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17M10 12h11m-3-3 3 3-3 3"/></svg><span>Ausencias</span></a>
+<a href="#entrenamiento" data-view="entrenamiento"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 3V2m6 5 2-2m-8 5v4l3 2"/></svg><span>Entrenamiento</span></a>
 <a href="#ajustes" data-view="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg><span>Ajustes</span></a></nav>
 <main id="main">
 <div id="message" role="status" hidden></div>
+<div id="training-alert" class="training-alert" role="alert" hidden><strong id="training-alert-title"></strong><p id="training-alert-body"></p><a class="text-link" href="#entrenamiento">Ver entrenamiento</a></div>
 <section id="view-bitacora" class="view">
 <section class="session-panel" aria-labelledby="state-title">
-<div id="session-context" class="session-context"><p id="state-reason" class="state-reason">Consultando la captura.</p><div class="session-clock"><span class="session-operation"><span id="operation">Sin sesión</span><span id="source-badge" class="badge" hidden>Prueba WAV</span></span><span id="elapsed" class="elapsed"></span></div></div>
-<div class="session-actions"><div id="start-controls"><label for="mode" class="sr-only">Tipo de salida</label><select id="mode"><option value="absence">Ausencia</option><option value="training">Entrenamiento</option></select><button id="start" class="button primary" disabled>Salimos</button></div><div id="active-controls" hidden><button id="pause" class="button secondary">Pausar</button><button id="finish" class="button primary">Regresamos</button></div></div>
-<details class="capture-info"><summary>Detalles de captura</summary><p id="last-update" class="hint"></p><p id="notification-state" class="hint">Avisos desactivados</p></details>
+<p id="state-reason" class="state-reason">Consultando la captura.</p>
+<div id="active-outing" class="outing-card live-outing" hidden>
+  <div class="session-clock"><span class="session-operation"><span id="operation">Sin sesión</span><span id="source-badge" class="badge" hidden>Prueba WAV</span></span><span id="elapsed" class="elapsed"></span></div>
+  <div id="live-summary"></div>
+</div>
+<div class="session-actions"><div id="start-controls"><button id="start" class="button primary" disabled>Iniciar Monitor</button></div><div id="active-controls" hidden><button id="pause" class="button secondary">Pausar</button><button id="finish" class="button primary">Regresamos</button></div><a id="camera" class="button secondary" href="wyze://"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Cámara</span></a></div>
 </section>
-<div id="home-detail"><section id="session-detail" class="detail" aria-label="Detalle de sesión"><div class="empty"><h2>Aún no hay salidas</h2><p>Usa «Salimos» para empezar a registrar sonidos.</p></div></section></div>
+<section class="home-history" aria-labelledby="history-heading">
+<div class="section-title"><h2 id="history-heading">Historial de ausencias</h2><button id="refresh" class="icon-button" aria-label="Actualizar ausencias"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></button></div>
+<div id="session-list" class="session-list"><p class="muted">Cargando…</p></div>
+</section>
+</section>
+<section id="view-entrenamiento" class="view" hidden aria-labelledby="training-heading">
+  <div class="page-heading"><h1 id="training-heading">Entrenamiento</h1></div>
+  <p class="training-intro">Salidas breves para practicar estar sola. Lo ideal es volver antes de que ladre.</p>
+  <section class="session-panel training-panel" aria-labelledby="practice-heading">
+    <h2 id="practice-heading">Prepara una salida breve</h2>
+    <dl class="training-reference"><div><dt>Promedio hasta el primer ladrido</dt><dd id="training-average">—</dd></div></dl>
+    <p id="training-sample" class="hint">Consultando las sesiones anteriores…</p>
+    <form id="training-form">
+      <p id="training-suggestion" class="training-suggestion"></p>
+      <details id="training-adjust"><summary>Acortar esta práctica</summary><label for="training-seconds">Volver a los (segundos)<input id="training-seconds" type="number" min="1" max="3600" step="1" required></label></details>
+      <button id="training-start" class="button primary" disabled>Salimos</button>
+    </form>
+    <div id="training-live" hidden><p id="training-timer" class="training-timer"></p><p id="training-live-help" class="hint"></p><button id="training-finish" class="button primary">Regresamos</button></div>
+    <p id="training-blocked" class="hint" hidden></p>
+    <p id="training-push" class="hint"></p><a id="training-push-link" class="text-link" href="#ajustes" hidden>Configurar avisos al iPhone</a>
+  </section>
+  <p class="hint">El promedio no es un tiempo seguro. Observa también la cámara: vuelve antes si ves inquietud, aunque esté callada.</p>
+  <details class="setting-group"><summary>Cómo elegimos el tiempo</summary><p class="hint">Revisamos las últimas 20 salidas terminadas, incluidas las prácticas, con el mismo micrófono, ubicación y sensibilidad. El promedio usa el primer ladrido de cada sesión, con sus correcciones; las detecciones pendientes se indican como provisionales. Una salida sin ladridos no cuenta como cero.</p><p class="hint">Sugerimos un 20% menos que el primer sonido más temprano (también aullidos o quejidos), hasta una hora. Es un margen orientativo, no una pauta clínica. Sin referencias proponemos como máximo 10 segundos, que puedes acortar. No aumentamos el tiempo sólo porque no haya ladridos.</p><p id="training-exclusions" class="hint"></p></details>
+  <details class="setting-group"><summary>Cómo aumentar su tolerancia</summary><ol class="training-guide"><li>Empieza cuando esté cómoda. Si los preparativos ya la inquietan, practícalos sin salir.</li><li>Haz una salida corta, observa la cámara y vuelve antes del ladrido o de otras señales de malestar.</li><li>Repite tiempos cómodos. Amplía poco según lo observado, sin buscar un récord en cada salida.</li><li>Si ladra o aúlla, regresa con calma. No esperes a que se calle; acorta la siguiente práctica y evita castigos.</li></ol><p class="hint">Si incluso separaciones mínimas le cuestan, busca un veterinario con experiencia en conducta. <a href="https://www.merckvetmanual.com/behavior/behavior-of-dogs/behavior-problems-of-dogs" target="_blank" rel="noopener noreferrer">Guía veterinaria sobre separación</a>.</p></details>
+  <section class="training-history" aria-labelledby="training-history-heading">
+    <div class="section-title"><h2 id="training-history-heading">Historial de entrenamientos</h2></div>
+    <div id="training-list" class="session-list"><p class="muted">Cargando…</p></div>
+  </section>
 </section>
 <section id="view-historial" class="view" hidden>
-<div class="page-heading"><h1>Historial</h1><button id="refresh" class="icon-button" aria-label="Actualizar sesiones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg></button></div>
-<div class="ledger-layout"><aside class="history"><div class="filters" role="group" aria-label="Filtrar sesiones"><button data-filter="real" aria-pressed="true">Ausencias</button><button data-filter="test" aria-pressed="false">Pruebas</button><button data-filter="all" aria-pressed="false">Todas</button></div><div id="session-list" class="session-list"><p class="muted">Cargando…</p></div></aside><div id="history-detail"><button id="back-history" class="text-button back-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Sesiones</button></div></div>
+<a id="back-history" class="text-button back-button" href="#bitacora"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg><span>Volver a ausencias</span></a>
+<div id="history-detail"></div>
 </section>
   <section id="view-probar" class="view" hidden>
     <a class="text-button back-button" href="#ajustes">Volver a ajustes</a><div class="page-heading"><h1>Probar audio</h1></div>
@@ -44,15 +75,21 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   </section>
   <section id="view-ajustes" class="view" hidden>
     <div class="page-heading"><h1>Ajustes</h1></div><a href="#probar" class="settings-link">Probar audio <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    <details id="calibration" class="setting-group"><summary>Calibración</summary>
+      <div id="calibration-detail"><section id="session-detail" class="detail" aria-label="Detalle de sesión"><div class="empty"><p>Aún no hay salidas para revisar.</p></div></section></div>
+    </details>
     <form id="settings-form" class="settings-form">
       <details class="setting-group" open><summary>Captura y contexto</summary><fieldset><legend class="sr-only">Captura y contexto</legend><div class="form-grid"><label>Micrófono<select id="device" name="device"><option value="auto">Automático</option></select></label><label>Ubicación<input name="location" maxlength="120" placeholder="Casa · junto a su cama"></label><label>Zona horaria<input name="timezone" placeholder="America/Hermosillo" required></label></div><p class="hint">Si cambias el micrófono, su ubicación o la sensibilidad, habrá que volver a validar el detector.</p></fieldset></details>
       <details class="setting-group"><summary>Detección</summary><fieldset><legend class="sr-only">Detección</legend><p>Son valores iniciales, todavía sin calibrar para Nua. Los puntajes no representan un porcentaje de ansiedad.</p><div class="form-grid"><label>Umbral para iniciar<input name="threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Umbral para continuar<input name="release_threshold" type="number" min="0.01" max="1" step="0.01" required></label><label>Pausa entre episodios (s)<input name="gap_seconds" type="number" min="1" max="10" step="0.5" required></label></div><label class="check"><input type="checkbox" name="whimpers"><span>Incluir quejidos caninos <small>Experimental; puede omitir sonidos suaves o confundirlos.</small></span></label></fieldset></details>
       <details class="setting-group"><summary>Clips y privacidad</summary><fieldset><legend class="sr-only">Clips y privacidad</legend><div class="form-grid"><label>Conservar clips (días)<input name="retention_days" type="number" min="1" max="90" required></label><label>Límite de clips (MB)<input name="max_clip_mb" type="number" min="32" max="4096" required></label></div><p class="hint">Los clips marcados «Conservar» no se borran automáticamente. El historial se conserva hasta que elimines la sesión. No hay respaldo externo configurado.</p></fieldset></details>
-      <details class="setting-group"><summary>Avisos al iPhone</summary><fieldset><legend class="sr-only">Avisos al iPhone</legend><p id="push-status" role="status">Comprobando este dispositivo…</p><div class="push-actions"><button id="enable-push" class="button secondary" type="button" hidden>Activar en este iPhone</button><button id="disable-push" class="text-button danger-text" type="button" hidden>Desactivar en este iPhone</button><button id="test-push" class="text-button" type="button" hidden>Enviar aviso de prueba</button></div><p id="push-help" class="hint"></p><label class="check"><input type="checkbox" name="calibrated"><span>Ya revisé grabaciones y validé este detector en esta ubicación.</span></label><label class="check"><input type="checkbox" name="notifications"><span>Enviar avisos automáticos de posibles vocalizaciones.</span></label><p class="hint">Sólo se envía texto cifrado para este dispositivo, nunca audio. Los avisos caducan al minuto. Sin internet, la captura continúa; la Raspberry no puede avisar de su propia desconexión.</p></fieldset></details>
+      <details class="setting-group"><summary>Avisos al iPhone</summary><fieldset><legend class="sr-only">Avisos al iPhone</legend><p id="push-status" role="status">Comprobando este dispositivo…</p><div class="push-actions"><button id="enable-push" class="button secondary" type="button" hidden>Activar en este iPhone</button><button id="disable-push" class="text-button danger-text" type="button" hidden>Desactivar en este iPhone</button><button id="test-push" class="text-button" type="button" hidden>Enviar aviso de prueba</button></div><p id="push-help" class="hint"></p><label class="check"><input type="checkbox" name="calibrated"><span>Ya revisé grabaciones y validé este detector en esta ubicación.</span></label><label class="check"><input type="checkbox" name="notifications"><span>Enviar avisos automáticos de posibles vocalizaciones.</span></label><div class="notification-policy"><label>Frecuencia de avisos<select name="notification_mode" id="notification-mode"><option value="grouped">Agrupar avisos</option><option value="every_episode">Avisar cada episodio</option></select></label><label id="notification-group-field">Tiempo entre avisos (s)<input name="notification_group_seconds" type="number" min="1" max="3600" step="1" required></label></div><p class="hint">Al agrupar, los episodios detectados durante ese intervalo quedan en el historial sin generar otro aviso. Sólo se envía texto cifrado, nunca audio. Los avisos caducan al minuto.</p></fieldset></details>
       <button type="submit" class="button primary" id="save-settings">Guardar ajustes</button><span id="settings-result" role="status"></span>
     </form>
   </section>
 </main>
 <dialog id="delete-dialog"><form method="dialog"><h2>¿Borrar esta sesión?</h2><p>Se eliminarán su historial, revisiones y todos sus clips, incluidos los que marcaste para conservar.</p><div class="dialog-actions"><button class="button secondary" value="cancel">Conservar sesión</button><button class="button danger" value="delete">Borrar sesión</button></div></form></dialog>
+<!-- impeccable-live-start -->
+<script src="http://localhost:8400/live.js?token=a469836b-8bcf-420f-8193-6ebedf37c0ea"></script>
+<!-- impeccable-live-end -->
 </body>
 </html>

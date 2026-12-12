@@ -11,9 +11,10 @@ Registrar vocalizaciones, escuchar clips y revisar ausencias con evidencia obser
 ## Operating Context
 Raspberry Pi 4 de 8 GB, Raspberry Pi OS Lite, micrófono USB iTalk-02 conectado, SSH por Tailscale. La cámara Wyze se consulta manualmente.
 ## Capabilities and Constraints
+Entrenamiento en una pestaña propia: promedio histórico hasta el primer ladrido, objetivo de regreso más breve ajustable hacia abajo, contador persistente y alerta de regresar ante vocalizaciones. La referencia distingue revisiones pendientes; el silencio no aumenta el objetivo automáticamente. Los avisos al iPhone conservan sus requisitos de activación y validación.
 Sesiones manuales, pausa, eventos, correcciones, resumen determinista, archivos WAV de prueba y diagnóstico del micrófono. Procesamiento local. Web Push opcional por iPhone instalado, con suscripción independiente por dispositivo; los avisos automáticos permanecen desactivados hasta calibrar. Sin video ni inferencia clínica.
 ## Brand Commitments
-Prioridad móvil confirmada: mínimo texto y elementos visibles, uso compacto del espacio. Al abrir la app, Pablo consulta primero el estado actual y los últimos sonidos; historial y ajustes van en vistas aparte.
+Prioridad móvil confirmada: mínimo texto y elementos visibles, uso compacto del espacio. Al abrir la app, Pablo consulta primero el estado actual y el historial de ausencias. Los pendientes de catalogar son de uso ocasional y viven en Ajustes → Calibración.
 Español claro. El usuario aceptó una bitácora sencilla con estado y Salimos arriba, episodios y sesiones debajo.
 ## Evidence on Hand
 Plan en docs/NUA_AUDIO_PLAN.md. No existen grabaciones reales de Nua ni validación del detector. La recepción de un aviso Web Push de prueba en un iPhone real quedó confirmada el 2026-09-15; falta validar avisos automáticos con vocalizaciones reales.

@@ -2,12 +2,13 @@ name: nuacita
 services:
   app:
     build: .
-    image: nuacita:0.2.0
+    image: nuacita:0.3.0
     restart: unless-stopped
     init: true
     ports:
       - "127.0.0.1:8087:8080"
     volumes:
+      - ./app:/app/app:ro
       - ./data:/data
       - /dev/snd:/dev/snd
     group_add:

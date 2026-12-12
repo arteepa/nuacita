@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font-size",
+        "value": "1.75rem",
+        "createdAt": "2026-09-30T05:22:43.876Z",
+        "reason": "DESIGN.md documents the brand at 1.75rem; existing type, not a new step."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": ".6875rem",
+        "createdAt": "2026-09-30T05:22:43.922Z",
+        "reason": "DESIGN.md documents navigation and test labels at .6875rem."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": ".875rem",
+        "createdAt": "2026-09-30T05:22:43.967Z",
+        "reason": "DESIGN.md documents common buttons at .875rem."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "1.125rem",
+        "createdAt": "2026-09-30T05:22:44.010Z",
+        "reason": "Existing dialog heading size already shipping in style.css."
+      }
+    ]
+  }
+}

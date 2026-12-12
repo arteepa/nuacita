@@ -33,6 +33,10 @@ Los archivos descargados para pruebas viven en `artifacts/`, excluido del reposi
 
 ## Pruebas automatizadas
 
+Entrenamiento (2026-09-18): 45 pruebas de Python pasan, incluidas media por sesión, salidas sin ladrido, correcciones, aullidos anteriores, exclusión de huecos/pausas/cambios/interrupciones e identidad incierta anterior, arranque subsegundo, vocalización inmediata, objetivo persistido, alerta tras silencio, permiso de notificaciones, ausencia de agrupación durante prácticas y cancelación tras regresar. Dos advertencias preexistentes de deprecación de Starlette/AnyIO.
+
+Navegador Chrome local con datos sintéticos aislados: verificados 390 × 844 y 1280 × 900, ausencia de desbordamiento a 320 px, promedio/sugerencia, inicio, vencimiento del contador, recuperación al recargar, alerta tras vocalización en distintas pestañas, controles deshabilitados sin conexión, regreso e historial. Capturas en `.impeccable/review/`. No se enviaron notificaciones reales ni se activó el micrófono físico. Sigue pendiente comprobar esta nueva alerta de entrenamiento en un iPhone real y con el detector de la Raspberry. El contador no envía Push al vencer; la pantalla lo explica.
+
 Ejecutar `.venv/bin/python -m pytest -q`. Incluyen cobertura sin doble conteo, separación de huecos y pausas, recuperación de sesión interrumpida, primer evento y contexto de clips, división de episodios largos, falta de espacio, resampling WAV estéreo, reproducción/revisión/exportación/borrado, archivo inválido, CSRF, selección de ajustes, invalidación de calibración, retención, suscripciones Web Push, enlace al episodio y notificaciones vencidas. El detector determinista de estas pruebas sólo existe dentro de tests.
 
 La prueba con timestamps UTC grandes evita que errores submicrosegundo de coma flotante se conviertan en huecos de captura. Se encontró y corrigió durante la primera prueba en ARM64.
@@ -82,3 +86,9 @@ Comprobar la sección **Ajustes → Avisos al iPhone** en estos estados, sin con
 Se revisaron portada y detalle en escritorio y a 390 × 844 px, incluyendo reproducción visible, corrección, notas y estados. La revisión independiente encontró y cerró un fallo de pérdida de borradores al terminar/refrescar sesiones. Prueba real en navegador: escribir nota sin guardar en una calibración, terminarla y comprobar texto intacto + «Sin guardar»; después cambiar entre sesiones con una revisión pendiente y comprobar su conservación. Se guardaron los textos de prueba para no dejar borradores pendientes en el navegador.
 
 Los borradores viven sólo en memoria de la página. Las actualizaciones de datos y cambios de sesión los conservan. Recargar o cerrar muestra el aviso del navegador; para persistir hay que pulsar Guardar. La revisión fue limitada a las capturas y código inspeccionados, no una auditoría de VoiceOver ni de captura USB.
+
+## Edición directa, 2026-09-21 UTC
+
+Codex CLI 0.155.1 y tmux 3.5a instalados como herramientas del host; repositorio Git en `codex/piserver-direct` con historial previo conservado. Código `app/` montado de sólo lectura, contenedor recreado sin reconstruir la imagen ni reiniciar el host. 46 pruebas pasan en un contenedor temporal sin datos, secretos ni audio reales; dos avisos de deprecación previos. Las guardas del comando de aplicación bloquean una sesión activa y una iniciada durante la preparación.
+
+Salud Docker `healthy`, modelo listo y HTTP 200 para portada, `/healthz`, `/api/training` y archivos estáticos. Acceso HTTPS privado verificado desde Mac. Todas las filas de todas las tablas SQLite coinciden con la copia previa; clips y clave VAPID conservados. La copia consistente inicial quedó en Pi y Mac con el mismo SHA256 e integridad `ok`. No se inició captura ni se enviaron notificaciones. Ver `docs/DIRECT_EDIT.md` para operación y recuperación.

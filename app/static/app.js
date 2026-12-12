@@ -2,9 +2,11 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state = null, sessions = [], selected = null, filter = 'real', timezone = 'America/Hermosillo';
+let state = null, sessions = [], selected = null, timezone = 'America/Hermosillo';
 let detail = null, online = false, lastSuccess = 0, busy = false, detailSignature = '', lastActive = null;
-let statusReceivedAt = 0, listSignature = '', openingTest = false, pushSubscription = null, lastConnectionProblem = null;
+let statusReceivedAt = 0, listSignature = '', pushSubscription = null, lastConnectionProblem = null;
+let trainingHistory=null, trainingSignature='', trainingEdited=false;
+let historyReturnFocus=null;
 const noteDrafts=new Map(), reviewDrafts=new Map(), playbackContexts=new Set();
 function reviewValues(form) {
   const f=new FormData(form);
@@ -21,6 +23,12 @@ function duration(n) {
 }
 function clock(n, full=false) {
   return new Intl.DateTimeFormat('es-MX', {timeZone:timezone, ...(full?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(n*1000));
+}
+function sessionDate(n) {
+  const parts=new Intl.DateTimeFormat('es-MX',{timeZone:timezone,weekday:'long',day:'numeric',month:'short'}).formatToParts(new Date(n*1000));
+  const part=type=>parts.find(p=>p.type===type)?.value || '';
+  const weekday=part('weekday');
+  return `${weekday.charAt(0).toUpperCase()+weekday.slice(1)} ${part('day')} ${part('month')}`;
 }
 function message(text, error=false) {
   const box=$('#message'); box.textContent=text; box.classList.toggle('error',error); box.hidden=false;
@@ -53,7 +61,7 @@ async function action(button, work) {
 }
 function routeState() {
   const [candidate,query='']=location.hash.slice(1).split('?');
-  const name=['bitacora','historial','probar','ajustes'].includes(candidate)?candidate:'bitacora';
+  const name=['bitacora','entrenamiento','historial','probar','ajustes'].includes(candidate)?candidate:'bitacora';
   return {name,params:new URLSearchParams(query)};
 }
 function currentView() {
@@ -65,38 +73,50 @@ function announceConnection(stale) {
   lastConnectionProblem=stale;
   if(stale || !firstUpdate) $('#connection-announcement').textContent=stale?'Sin conexión con la Raspberry.':'Conexión con la Raspberry restablecida.';
 }
-function homeSession() {
+function calibrationSession() {
   return state?.active?.id || sessions.find(s=>s.source!=='wav' && s.mode!=='calibration')?.id || null;
 }
-function syncHome() {
-  const sid=homeSession();
-  $('#home-detail').classList.toggle('live-detail',!!state?.active);
+function syncCalibration() {
+  const sid=calibrationSession();
   if(sid) {
     if(selected!==sid) {selected=sid;detailSignature='';}
   } else {
     selected=null;detail=null;detailSignature='';
-    $('#session-detail').innerHTML='<div class="empty"><h2>Aún no hay salidas</h2><p>Usa «Salimos» para empezar a registrar sonidos.</p></div>';
+    $('#session-detail').innerHTML='<div class="empty"><p>Aún no hay salidas para revisar.</p></div>';
   }
+}
+function historyOrigin(session) {
+  const training=session?.mode==='training';
+  const back=$('#back-history');
+  back.href=training?'#entrenamiento':'#bitacora';
+  back.querySelector('span').textContent=training?'Volver a entrenamientos':'Volver a ausencias';
+  $$('.nav a').forEach(link=>link.dataset.view===(training?'entrenamiento':'bitacora')?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
 }
 function view() {
   const route=routeState(),name=route.name;
   const linkedSession=name==='historial'?route.params.get('session'):null;
+  if(name==='historial' && !linkedSession) {history.replaceState(null,'','#bitacora');view();return;}
   if(linkedSession) {selected=linkedSession;detailSignature='';}
   window.scrollTo({top:0,behavior:'instant'});
   $$('.view').forEach(x=>x.hidden=x.id!==`view-${name}`);
-  $$('.nav a').forEach(x=>x.dataset.view===(name==='probar'?'ajustes':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
-  if(name==='bitacora' || name==='historial') {
-    $(name==='bitacora'?'#home-detail':'#history-detail').append($('#session-detail'));
+  $$('.nav a').forEach(x=>x.dataset.view===(name==='probar'?'ajustes':name==='historial'?'bitacora':name)?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+  if(name==='historial') historyOrigin(sessions.find(s=>s.id===linkedSession));
+  if(name==='ajustes' || name==='historial') {
+    $(name==='ajustes'?'#calibration-detail':'#history-detail').append($('#session-detail'));
     detailSignature='';
-    if(name==='bitacora') syncHome();
-    if(name==='historial' && linkedSession) $('#view-historial').classList.add('show-detail');
-    else if(name==='historial' && !openingTest) $('#view-historial').classList.remove('show-detail');
-    openingTest=false;
+    if(name==='ajustes') syncCalibration();
+    if(selected) $('#session-detail').innerHTML='<p class="muted" role="status">Cargando sesión…</p>';
     renderSessions();
-    loadDetail(true).catch(e=>message(e.message,true));
+    loadDetail(true).then(()=>{if(name==='historial' && currentView()===name) $('#session-detail').focus({preventScroll:true});}).catch(e=>{if(currentView()===name) $('#session-detail').innerHTML='<p class="inline-error">No se pudo cargar la sesión. Vuelve a abrirla para intentarlo otra vez.</p>';message(e.message,true);});
   }
   if(name==='probar') diagnostics().catch(e=>message(e.message,true));
   if(name==='ajustes') loadSettings().catch(e=>message(e.message,true));
+  if(name==='entrenamiento') renderTraining();
+  if(historyReturnFocus?.view===name) {
+    const {id}=historyReturnFocus;
+    historyReturnFocus=null;
+    requestAnimationFrame(()=>$$(`#${name==='entrenamiento'?'training-list':'session-list'} [data-sid]`).find(x=>x.dataset.sid===id)?.focus({preventScroll:true}));
+  }
 }
 function renderState() {
   if(!state) return;
@@ -114,43 +134,109 @@ function renderState() {
   announceConnection(stale);
   $('#operation').textContent=active?(active.status==='paused'?'Sesión pausada':active.mode==='calibration'?'Prueba de micrófono':active.source==='wav'?'Analizando archivo':'Sesión activa'):'Sin sesión';
   $('#source-badge').hidden=active?.source!=='wav';
-  $('#last-update').textContent=state.last_analysis?`Último análisis: ${clock(state.last_analysis)} · ${Math.max(0,Math.round(Date.now()/1000-state.last_analysis))} s atrás`:'Todavía no hay un análisis de esta sesión.';
   $('#start-controls').hidden=!!active;
   $('#active-controls').hidden=!active;
+  $('#active-outing').hidden=!active;
+  $('#view-bitacora .session-panel').classList.toggle('is-live',!!active);
   $('#start').disabled=stale || !state.model_ready;
   $('#finish').disabled=stale;
   $('#pause').disabled=stale;
   $('#finish').textContent=active?.source==='wav'?'Terminar prueba':active?.mode==='calibration'?'Terminar muestra':'Regresamos';
-  $('#pause').hidden=active?.source==='wav' || active?.mode==='calibration';
+  $('#pause').hidden=active?.source==='wav' || ['calibration','training'].includes(active?.mode);
   $('#pause').textContent=active?.status==='paused'?'Reanudar':'Pausar';
   const seconds=active?Math.max(0,state.server_time-active.start+(Date.now()-statusReceivedAt)/1000):0;
   $('#elapsed').textContent=active?duration(seconds):'';
-  $('.session-clock').hidden=!active;
-  $('#session-context').hidden=$('#state-reason').hidden && !active;
-  $('#notification-state').textContent=state.notifications_enabled?'Avisos activados':'Avisos desactivados';
+  if(active?.mode==='training') $('#operation').textContent='Entrenamiento activo';
+  renderLiveSummary();
+  renderTraining();
+}
+function renderTraining() {
+  const active=state?.active, practice=active?.mode==='training'?active:null;
+  const stale=!online || Date.now()-lastSuccess>6000;
+  const reference=practice?.config?.training_plan?.reference || trainingHistory;
+  const target=practice?.config?.training_plan?.target_seconds;
+  const elapsed=practice?Math.max(0,state.server_time-practice.start+(Date.now()-statusReceivedAt)/1000):0;
+  const sound=practice && state.training?.session_id===practice.id?state.training.first_sound:null;
+  const suggested=reference?.suggested_seconds;
+  $('#training-average').textContent=reference?.average_seconds==null?'Sin referencia':duration(reference.average_seconds);
+  $('#training-sample').textContent=reference?(reference.sample_count?`${reference.sample_count} ${reference.sample_count===1?'sesión con ladrido':'sesiones con ladrido'} · ${reference.confirmed_count} con primer ladrido confirmado como Nua${reference.confirmed_count<reference.sample_count?' · Promedio provisional':''}.`:'Aún no hay sesiones comparables con un primer ladrido.'):'No se pudo cargar la referencia. Comprueba la conexión.';
+  const signature=JSON.stringify(reference);
+  if(reference && signature!==trainingSignature) {
+    trainingSignature=signature;
+    const input=$('#training-seconds');
+    input.max=Math.max(1,suggested);
+    if(!trainingEdited) input.value=Math.max(1,suggested);
+  }
+  const chosen=Number($('#training-seconds').value);
+  $('#training-suggestion').textContent=suggested===0?'Practica los preparativos sin salir.':reference?`Planea volver a los ${duration(chosen || suggested)}${reference.earliest_sound_seconds==null?' · punto de partida orientativo':''}.`:'';
+  $('#training-form').hidden=!!active;
+  $('#training-live').hidden=!practice;
+  $('#training-start').disabled=stale || !state?.model_ready || !reference || suggested<1 || !!active;
+  $('#training-finish').disabled=stale;
+  $('#training-adjust').hidden=suggested===0;
+  $('#practice-heading').textContent=practice?'Práctica en curso':'Prepara una salida breve';
+  let blocked=active&&!practice?'Hay otra sesión en curso. Termínala en Ausencias antes de entrenar.':!state?.model_ready?'El detector no está disponible. Revisa Ajustes → Probar audio.':stale?'Sin conexión: no podemos confirmar la captura.':suggested===0?'La vocalización más temprana fue inmediata. Revisa el episodio antes de planear una ausencia.':'';
+  $('#training-blocked').hidden=!blocked; $('#training-blocked').textContent=blocked;
+  $('#training-push').textContent=state?.notifications_enabled?'Avisos de vocalización habilitados para los iPhone registrados. El contador de regreso se muestra aquí; no envía una notificación por tiempo.':'La alerta se mostrará en la app. Para recibirla con la pantalla bloqueada, valida el detector y activa los avisos al iPhone en Ajustes.';
+  $('#training-push-link').hidden=!!state?.notifications_enabled;
+  if(practice) {
+    $('#training-timer').textContent=stale?'Tiempo sin actualizar':target==null?`${duration(elapsed)} fuera`:elapsed>=target?'Es momento de volver':`Vuelve en ${duration(Math.ceil(target-elapsed))}`;
+    $('#training-live-help').textContent=stale?'Comprueba a Nua y regresa si no puedes observarla.':sound?'Se detectó una vocalización. Regresa con calma y acorta la siguiente práctica.':state.state==='unknown'?'No hay análisis reciente. Comprueba a Nua; no uses este intervalo para aumentar la duración.':`${duration(elapsed)} fuera${target!=null?' · Regreso planeado a los '+duration(target):''}. No esperes al ladrido para regresar.`;
+  }
+  let title='',body='';
+  if(practice && sound) {title='Regresa con calma';body='Se detectó una posible vocalización. Lo ideal es volver antes de que ladre. La próxima práctica debe ser más breve.';}
+  else if(practice && !stale && target!=null && elapsed>=target) {title='Es momento de volver';body='Llegaste al tiempo planeado. Regresa antes del ladrido, aunque siga callada.';}
+  else if(practice && (stale || state.state==='unknown')) {title='Comprueba a Nua';body='No podemos confirmar el audio actual. Vuelve si no puedes observarla; el contador no demuestra que esté cómoda.';}
+  const alert=$('#training-alert');
+  if($('#training-alert-title').textContent!==title) $('#training-alert-title').textContent=title;
+  if($('#training-alert-body').textContent!==body) $('#training-alert-body').textContent=body;
+  alert.hidden=!title;
+  if(reference) $('#training-exclusions').textContent=`${reference.without_bark} salidas sin ladrido detectado, fuera del promedio. ${reference.excluded_count} excluidas por cambios de captura, interrupciones, pausas o sonidos anteriores de identidad incierta. Sólo se admite hasta 1 s sin análisis al arrancar.`;
 }
 function sessionTitle(s) {
   if(s.source==='wav') return 'Prueba con archivo WAV';
   if(s.mode==='calibration') return 'Prueba de micrófono';
-  return s.mode==='training'?'Salida de entrenamiento':'Ausencia';
+  if(s.mode==='training') return 'Entrenamiento';
+  return 'Ausencia';
 }
 function renderSessions() {
-  const items=sessions.filter(s=>filter==='all' || (filter==='test')===(s.source==='wav'||s.mode==='calibration'));
-  const html=items.length?items.map(s=>`<button class="session-item ${s.id===selected?'selected':''}" data-sid="${s.id}" ${s.id===selected?'aria-current="true"':''}><span><strong>${esc(clock(s.start,true))}${s.end===null?' · En curso':''}</strong><span class="session-meta">${sessionTitle(s)} · ${duration(s.summary.total)}</span></span><span class="session-count">${s.summary.episodes}<small>${s.summary.episodes===1?'episodio':'episodios'}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>`).join(''):`<div class="empty"><p>${filter==='test'?'Aún no hay pruebas.':'Aún no hay ausencias.'}</p>${filter==='test'?'<a class="text-link" href="#probar">Probar audio</a>':'<a class="text-link" href="#bitacora">Ir a Ahora</a>'}</div>`;
-  if(html===listSignature) return;
-  listSignature=html;
-  const focused=document.activeElement?.dataset?.sid;
-  $('#session-list').innerHTML=html;
-  if(focused) $$('#session-list [data-sid]').find(x=>x.dataset.sid===focused)?.focus({preventScroll:true});
-  $$('#session-list [data-sid]').forEach(b=>b.onclick=()=>selectSession(b.dataset.sid));
+  const items=sessions.filter(s=>s.source!=='wav' && s.mode!=='calibration').sort((a,b)=>b.start-a.start);
+  const signature=JSON.stringify([timezone,items]);
+  if(signature===listSignature) return;
+  listSignature=signature;
+  const openAbsence=items.some(s=>s.mode!=='training' && !s.end);
+  renderSessionList($('#session-list'),items.filter(s=>s.mode!=='training' && s.end),openAbsence?'<p>Las ausencias terminadas aparecen aquí.</p>':'<p>Aún no hay ausencias.</p><small>Usa «Iniciar Monitor» para registrar la primera.</small>');
+  renderSessionList($('#training-list'),items.filter(s=>s.mode==='training' && s.end),'<p>Aún no hay entrenamientos.</p><small>Prepara una salida breve para registrar el primero.</small>');
+  if(currentView()==='historial') historyOrigin(items.find(s=>s.id===selected));
 }
-async function selectSession(sid) {
-  if(location.hash!=='#historial') history.replaceState(null,'','#historial');
-  selected=sid; detailSignature=''; renderSessions();
-  $('#session-detail').innerHTML='<p class="muted" role="status">Cargando sesión…</p>';
-  $('#view-historial').classList.add('show-detail');
-  try { await loadDetail(true); $('#session-detail').focus({preventScroll:true}); } catch(e) { $('#session-detail').innerHTML='<p class="inline-error">No se pudo cargar la sesión. Vuelve al historial e inténtalo otra vez.</p>';message(e.message,true); }
+function renderSessionList(list,items,empty) {
+  if(!items.length) {
+    list.innerHTML=`<div class="empty">${empty}</div>`;
+    return;
+  }
+  list.querySelector('.empty')?.remove();
+  const ids=new Set(items.map(s=>s.id));
+  [...list.children].filter(node=>!ids.has(node.dataset.sessionId)).forEach(node=>node.remove());
+  const existing=new Map([...list.children].map(node=>[node.dataset.sessionId,node]));
+  items.forEach((s,index)=>{
+    const data={session:s,summary:s.summary,intervals:s.intervals};
+    let article=existing.get(s.id);
+    if(!article) {
+      article=document.createElement('article');
+      article.dataset.sessionId=s.id;
+    }
+    const nextSignature=JSON.stringify([timezone,data]);
+    if(article.renderSignature!==nextSignature) {
+      const focused=article.contains(document.activeElement)?document.activeElement.tagName:null;
+      article.innerHTML=sessionCard(data);
+      renderTimeline(article,data);
+      if(focused==='A') article.querySelector('[data-sid]').focus({preventScroll:true});
+      article.renderSignature=nextSignature;
+    }
+    if(list.children[index]!==article) list.insertBefore(article,list.children[index]||null);
+  });
 }
+
 function notificationText(notification) {
   return {accepted:'aceptado; recepción no confirmada',partial:'aceptado en algunos dispositivos',pending:'pendiente',failed:'falló el envío',expired:'caducado',suppressed:'agrupado',cancelled:'cancelado'}[notification.state]||notification.state;
 }
@@ -168,48 +254,127 @@ function clipPlayer(c,e,i,showContext=true) {
   const context=e.label==='sample'||playbackContexts.has(c.id);
   return `<div class="clip-player">${e.clips.length>1?`<p>Parte ${i+1}</p>`:''}<audio id="audio-${c.id}" controls preload="none" aria-label="Escuchar ${esc(names[e.label]||'episodio')}, parte ${i+1}${context?', con contexto':''}"><source src="/api/clips/${c.id}${context?'?context=true':''}" type="audio/wav"></audio>${showContext&&e.label!=='sample'?`<button class="text-button" data-clip-context="${c.id}" aria-controls="audio-${c.id}">${context?'Escuchar recorte':'Escuchar con contexto'}</button>`:''}<p class="inline-error playback-error" role="status" hidden></p></div>`;
 }
-function renderDetail(data) {
-  detail=data;
-  const {session:s,summary:m,episodes:eps,intervals}=data;
-  const home=currentView()==='bitacora';
-  const isLatestAbsence=home && !state?.active && s.mode==='absence';
-  const detailTitle=isLatestAbsence ? 'Última ausencia' : sessionTitle(s);
-  const listedEpisodes=home?eps.filter(e=>e.review==='pending'):eps;
-  const episodeCount=listedEpisodes.length;
+function sessionSummaryMetrics(data) {
+  const {session:s,summary:m}=data;
   const analyzed=m.seconds.quiet+m.seconds.detected;
   const detectedPercent=analyzed?Math.round(m.seconds.detected/analyzed*100):null;
   const quietPercent=detectedPercent===null?null:100-detectedPercent;
-  const emptyEpisodes='<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>';
   const firstDetection=m.first_detection===null?(s.end?'Ninguna':'Aún no hay'):duration(m.first_detection);
   const percentage=value=>value===null?'—':`${value}%`;
   const reason=s.finish_reason==='interrupted'?'Sesión interrumpida por un reinicio; no se reanudó la grabación automáticamente.':s.finish_reason==='service_stopped'?'Sesión cerrada al detener el servicio.':'';
-  const episodeItems=listedEpisodes.length?[...listedEpisodes].sort((a,b)=>b.start-a.start).map(e=>{
-    const time=s.source==='wav'?'+'+duration(e.start-s.start):clock(e.start);
-    return `<article id="episode-${esc(e.id)}" class="episode" tabindex="-1"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3>${home?quickReviewButton(e):`<time>${time}</time>`}</div><p class="episode-duration">${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>clipPlayer(c,e,i,!home)).join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${!home&&e.notification?`<p>Aviso: ${esc(notificationText(e.notification))}</p>`:''}${reviewForm(e,{compact:home,time})}</article>`;
-  }).join(''):emptyEpisodes;
-  const episodeSection=home&&!episodeCount?'':`
-    <div class="section-title episode-title"><h2>${home?'Pendientes de catalogar':'Sonidos de la sesión'}</h2><span class="muted">${episodeCount} ${episodeCount===1?'sonido':'sonidos'}</span></div>
-    <div class="episode-list">${episodeItems}</div>`;
-  $('#session-detail').tabIndex=-1;
-  $('#session-detail').innerHTML=`
-    <div class="session-summary${isLatestAbsence?' latest-absence-card':''}">
-      <div class="detail-title"><h2>${detailTitle}</h2>${s.source==='wav'||s.mode==='calibration'?'<span class="badge">Prueba</span>':''}<span class="detail-duration">${duration(m.total)}</span></div>
-      <p class="detail-subtitle">${clock(s.start,true)}${s.end?' — '+clock(s.end):' · En curso'}${s.config.location?' · '+esc(s.config.location):''}</p>
+  return {firstDetection,detectedPercent,quietPercent,percentage,reason};
+}
+function sessionCardBody(data) {
+  const {session:s,summary:m}=data;
+  const {firstDetection,detectedPercent,percentage,reason}=sessionSummaryMetrics(data);
+  const timelineLabel=`Cobertura de la sesión: ${Object.entries(m.seconds).map(([k,v])=>`${kindNames[k]} ${duration(v)}`).join(', ')}`;
+  if(s.mode==='absence' || s.mode==='training') return `
+      <div class="detail-title"><h2>${sessionTitle(s)}</h2><span class="detail-duration">${duration(m.total)}</span></div>
+      <div class="outing-date-row"><time datetime="${new Date(s.start*1000).toISOString()}">${esc(sessionDate(s.start))}</time><span>${s.end?`${esc(clock(s.start))} — ${esc(clock(s.end))}`:'En curso'}</span></div>
+      <div class="timeline-block"><div class="timeline" role="img" aria-label="${timelineLabel}"></div></div>
+      <dl class="outing-glance">
+        <div><dt>Primera</dt><dd>${firstDetection}</dd></div>
+        <div><dt>Detecciones:</dt><dd>${percentage(detectedPercent)}</dd></div>
+      </dl>
+      ${reason?'<p class="inline-error">'+esc(reason)+'</p>':''}`;
+  return `
+      <div class="detail-title"><h2>${sessionTitle(s)}</h2>${s.source==='wav'||s.mode==='calibration'?'<span class="badge">Prueba</span>':''}<span class="detail-duration">${duration(m.total)}</span></div>
+      <p class="detail-subtitle">${clock(s.start,true)}${s.end?' — '+clock(s.end):' · En curso'}${s.config?.location?' · '+esc(s.config.location):''}</p>
       <div class="timeline-block">
-        <div class="timeline" role="img" aria-label="Cobertura de la sesión: ${Object.entries(m.seconds).map(([k,v])=>`${kindNames[k]} ${duration(v)}`).join(', ')}"></div>
-        <div class="timeline-key" aria-label="Clave de colores">${Object.keys(kindNames).map(k=>`<span><i class="legend-dot ${k}" aria-hidden="true"></i>${kindNames[k]}</span>`).join('')}</div>
+        <div class="timeline" role="img" aria-label="${timelineLabel}"></div>
       </div>
       <dl class="coverage-glance">
         <div><dt>Primera detección</dt><dd>${firstDetection}</dd></div>
-        <div><dt>Del tiempo analizado</dt><dd class="detection-percentages"><span><strong>${percentage(detectedPercent)}</strong> con detecciones</span><span><strong>${percentage(quietPercent)}</strong> sin detecciones</span></dd></div>
+        <div><dt>Del tiempo analizado</dt><dd class="detection-percentages"><span><strong>${percentage(detectedPercent)}</strong> con detecciones</span></dd></div>
       </dl>
-      ${m.gaps_before_first?'<p class="coverage-warning">Hubo tiempo sin información antes; pudo existir actividad anterior.</p>':''}
+      ${reason?'<p class="inline-error">'+esc(reason)+'</p>':''}`;
+}
+function sessionCard(data) {
+  const {session:s}=data;
+  const href=`#historial?session=${encodeURIComponent(s.id)}`;
+  const ariaLabel=`Ver más información de ${sessionTitle(s).toLowerCase()} del ${esc(clock(s.start,true))}`;
+  const card=s.mode==='absence' || s.mode==='training'?' outing-card':'';
+  return `<a class="session-summary session-card-summary${card}" data-sid="${esc(s.id)}" href="${href}" aria-label="${ariaLabel}">${sessionCardBody(data)}</a>`;
+}
+function renderLiveSummary() {
+  const box=$('#live-summary');
+  const active=state?.active;
+  if(!box || !active) return;
+  const session=sessions.find(s=>s.id===active.id);
+  if(!session?.summary) return;
+  const data={session,summary:session.summary,intervals:session.intervals||[]};
+  const signature=JSON.stringify([timezone,data]);
+  if(box.dataset.signature===signature) return;
+  box.dataset.signature=signature;
+  box.innerHTML=sessionCardBody(data);
+  renderTimeline(box,data);
+}
+function sessionDetailSummary(data) {
+  const {session:s,summary:m}=data;
+  const {firstDetection,detectedPercent,quietPercent,percentage,reason}=sessionSummaryMetrics(data);
+  const absence=s.mode==='absence';
+  const timelineKey=`<div class="timeline-key" aria-label="Clave de colores">${Object.keys(kindNames).map(k=>`<span><i class="legend-dot ${k}" aria-hidden="true"></i>${kindNames[k]}</span>`).join('')}</div>`;
+  return `
+    <div class="session-summary session-detail-summary${absence?' outing-card absence-detail-summary':''}">
+      <div class="detail-title"><h2>${sessionTitle(s)}</h2>${s.source==='wav'||s.mode==='calibration'?'<span class="badge">Prueba</span>':''}<span class="detail-duration">${duration(m.total)}</span></div>
+      ${absence?`<div class="outing-date-row"><time datetime="${new Date(s.start*1000).toISOString()}">${esc(sessionDate(s.start))}</time><span>${s.end?`${esc(clock(s.start))} — ${esc(clock(s.end))}`:'En curso'}</span></div>${s.config.location?`<p class="absence-detail-location">${esc(s.config.location)}</p>`:''}`:`<p class="detail-subtitle">${clock(s.start,true)}${s.end?' — '+clock(s.end):' · En curso'}${s.config.location?' · '+esc(s.config.location):''}</p>`}
+      <div class="timeline-block">
+        <div class="timeline" role="img" aria-label="Cobertura de la sesión: ${Object.entries(m.seconds).map(([k,v])=>`${kindNames[k]} ${duration(v)}`).join(', ')}"></div>
+        ${absence?'':timelineKey}
+      </div>
+      ${absence?`<dl class="outing-glance absence-detail-glance">
+        <div><dt>Primera</dt><dd>${firstDetection}</dd></div>
+        <div><dt>Detecciones:</dt><dd>${percentage(detectedPercent)}</dd></div>
+      </dl>
+      <p class="absence-detail-context">Del tiempo analizado · ${percentage(quietPercent)} sin detecciones</p>
+      ${timelineKey}`:`<dl class="coverage-glance">
+        <div><dt>Primera detección</dt><dd>${firstDetection}</dd></div>
+        <div><dt>Del tiempo analizado</dt><dd class="detection-percentages"><span><strong>${percentage(detectedPercent)}</strong> con detecciones</span><span><strong>${percentage(quietPercent)}</strong> sin detecciones</span></dd></div>
+      </dl>`}
       <details class="coverage-details"><summary><span>Más del resumen</span><span>${Math.round(m.coverage*100)}% analizado</span></summary><div class="summary-legend">${Object.entries(m.seconds).map(([k,v])=>`<div><span class="legend-dot ${k}"></span><span>${kindNames[k]}</span><strong>${duration(v)}</strong></div>`).join('')}</div><p class="summary-facts">${m.reviewed} revisados${m.episodes?' · Más largo: '+duration(m.longest_episode):''}</p><p class="hint">Los porcentajes comparan sólo el tiempo analizado. Sin detecciones no significa calma. El detector no identifica a Nua.</p></details>
       ${reason?'<p class="inline-error">'+esc(reason)+'</p>':''}
     </div>
+`;
+}
+function renderTimeline(container, data) {
+  const {session:s,summary:m,intervals}=data;
+  const bar=container.querySelector('.timeline');
+  bar.replaceChildren();
+  const timelineSeconds=Math.max(m.total,Number.EPSILON);
+  intervals.filter(i=>i.kind!=='quiet').forEach(i=>{
+    const start=Math.max(0,Math.min(timelineSeconds,i.start-s.start));
+    const end=Math.max(start,Math.min(timelineSeconds,i.end-s.start));
+    if(end===start) return;
+    const el=document.createElement('span');
+    el.className=`segment-${i.kind}`;
+    el.style.left=`${start/timelineSeconds*100}%`;
+    el.style.width=`${(end-start)/timelineSeconds*100}%`;
+    el.title=`${kindNames[i.kind]}: ${duration(end-start)}`;
+    el.setAttribute('aria-hidden','true');
+    bar.append(el);
+  });
+}
+function renderDetail(data) {
+  detail=data;
+  const {session:s,summary:m,episodes:eps,intervals}=data;
+  if(currentView()==='historial') historyOrigin(s);
+  const calibration=currentView()==='ajustes';
+  const listedEpisodes=calibration?eps.filter(e=>e.review==='pending'):eps;
+  const episodeCount=listedEpisodes.length;
+  const emptyEpisodes='<div class="empty compact"><p>Sin sonidos detectados en esta sesión.</p><small>Esto no demuestra calma; el detector puede omitir sonidos.</small></div>';
+  const episodeItems=listedEpisodes.length?[...listedEpisodes].sort((a,b)=>b.start-a.start).map(e=>{
+    const time=s.source==='wav'?'+'+duration(e.start-s.start):clock(e.start);
+    return `<article id="episode-${esc(e.id)}" class="episode" tabindex="-1"><div class="episode-head"><h3>${names[e.label]||'Posible vocalización'}</h3>${calibration?quickReviewButton(e):`<time>${time}</time>`}</div><p class="episode-duration">${e.label==='sample'?'Muestra de micrófono':`${duration(e.detected_seconds)} con detecciones`}</p><span class="review-badge" hidden>${reviewNames[e.review]}${e.pinned?' · Conservado':''}</span>${e.clips.length?e.clips.map((c,i)=>clipPlayer(c,e,i,!calibration)).join(''):`<p>${e.clip_error?'No se pudo guardar el clip.':s.end?'Sin clip disponible.':'Preparando clip…'}</p>`}${e.clip_error?`<p class="inline-error">${esc(e.clip_error)}</p>`:''}${!calibration&&e.notification?`<p>Aviso: ${esc(notificationText(e.notification))}</p>`:''}${reviewForm(e,{compact:calibration,time})}</article>`;
+  }).join(''):emptyEpisodes;
+  const episodeSection=`
+    <div class="section-title episode-title"><h2>${calibration?'Pendientes de catalogar':'Sonidos de la sesión'}</h2><span class="muted">${episodeCount} ${episodeCount===1?'sonido':'sonidos'}</span></div>
+    <div class="episode-list">${calibration&&!episodeCount?'<div class="empty compact"><p>No hay sonidos pendientes de catalogar en esta sesión.</p></div>':episodeItems}</div>`;
+  $('#session-detail').tabIndex=-1;
+  $('#session-detail').innerHTML=`
+    ${sessionDetailSummary(data)}
     ${episodeSection}
     <details class="notes-details" ${noteDrafts.has(s.id)?'open':''}><summary>Notas${s.notes?' · 1':''}</summary><form class="notes" id="notes-form"><label for="notes">Lo que observaste<textarea id="notes" maxlength="4000" placeholder="Agrega una observación…">${esc(noteDrafts.has(s.id)?noteDrafts.get(s.id):s.notes)}</textarea></label><button type="submit" class="text-button">Guardar nota</button><span id="notes-result" class="note-saved" role="status">${noteDrafts.has(s.id)?'Sin guardar':''}</span></form></details>
-    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?'activados':'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
+    <details class="session-config"><summary>Opciones de sesión</summary><p class="hint">Micrófono: ${esc(s.config.device)}<br>Umbrales: ${s.config.threshold} / ${s.config.release_threshold} · Separación: ${s.config.gap_seconds} s<br>Quejidos: ${s.config.whimpers?'experimental, activado':'desactivados'} · Avisos: ${s.config.notifications?(s.config.notification_mode==='every_episode'?'cada episodio':`agrupados cada ${s.config.notification_group_seconds ?? 120} s`):'desactivados'}</p><div class="detail-actions"><a href="/api/sessions/${s.id}/export" download>Exportar JSON</a>${s.end?'<button id="delete-session" class="text-button danger-text">Borrar sesión</button>':''}</div></details>`;
   $$('.clip-player').forEach(player=>{
     const audio=player.querySelector('audio');
     const error=player.querySelector('.playback-error');
@@ -255,22 +420,9 @@ function renderDetail(data) {
     reviewDrafts.delete(button.dataset.quickReview);
     detailSignature='';
     await loadDetail(true);
-    message('Marcado como Nua. El sonido se archivó en Historial.');
+    message('Marcado como Nua. El sonido sigue disponible en el detalle de la sesión.');
   }));
-  const bar=$('.timeline');
-  const timelineSeconds=Math.max(m.total,Number.EPSILON);
-  intervals.filter(i=>i.kind!=='quiet').forEach(i=>{
-    const start=Math.max(0,Math.min(timelineSeconds,i.start-s.start));
-    const end=Math.max(start,Math.min(timelineSeconds,i.end-s.start));
-    if(end===start) return;
-    const el=document.createElement('span');
-    el.className=`segment-${i.kind}`;
-    el.style.left=`${start/timelineSeconds*100}%`;
-    el.style.width=`${(end-start)/timelineSeconds*100}%`;
-    el.title=`${kindNames[i.kind]}: ${duration(end-start)}`;
-    el.setAttribute('aria-hidden','true');
-    bar.append(el);
-  });
+  renderTimeline($('#session-detail'),data);
   const linkedEpisode=routeState().params.get('episode');
   const episodeTarget=linkedEpisode?document.getElementById(`episode-${linkedEpisode}`):null;
   if(episodeTarget) requestAnimationFrame(()=>{episodeTarget.scrollIntoView({block:'start'});episodeTarget.focus({preventScroll:true});});
@@ -284,10 +436,10 @@ function renderDetail(data) {
       await api(`/api/episodes/${form.dataset.eid}/review`,{method:'PUT',body:JSON.stringify(values)});
       const unchanged=JSON.stringify(reviewValues(form))===JSON.stringify(values);
       if(unchanged) reviewDrafts.delete(form.dataset.eid);
-      if(unchanged && values.review!=='pending' && currentView()==='bitacora') {
+      if(unchanged && values.review!=='pending' && currentView()==='ajustes') {
         detailSignature='';
         await loadDetail(true);
-        message('Revisión guardada. El sonido se archivó en Historial.');
+        message('Revisión guardada. El sonido sigue disponible en el detalle de la sesión.');
         return;
       }
       form.querySelector('.review-result').textContent=reviewDrafts.has(form.dataset.eid)?' Cambios nuevos sin guardar':' Guardado';
@@ -313,10 +465,11 @@ function renderDetail(data) {
   };
 }
 async function loadDetail(force=false) {
-  if(!selected) return;
+  const detailView=currentView();
+  if(!selected || !['ajustes','historial'].includes(detailView)) return;
   const sid=selected;
   const data=await api(`/api/sessions/${sid}`);
-  if(sid!==selected) return;
+  if(sid!==selected || currentView()!==detailView) return;
   const signature=JSON.stringify(data);
   // Do not replace an audio player or an edited form under the user's hands.
   const interacting=(document.activeElement!==$('#session-detail') && $('#session-detail').contains(document.activeElement)) || $$('#session-detail details[open]').length || $$('#session-detail audio').some(x=>!x.paused);
@@ -325,18 +478,17 @@ async function loadDetail(force=false) {
 async function poll() {
   if(busy) return; busy=true;
   try {
-    const [next,list]=await Promise.all([api('/api/status'),api('/api/sessions')]);
+    const [next,list,reference]=await Promise.all([api('/api/status'),api('/api/sessions?cards=true'),api('/api/training')]);
+    trainingHistory=reference;
     state=next; sessions=list;timezone=next.timezone; online=true;lastSuccess=Date.now();statusReceivedAt=Date.now();
-    if(next.active && next.active.id!==lastActive) {
+    if(next.active && next.active.id!==lastActive && currentView()!=='historial') {
       selected=next.active.id;detailSignature='';
-      filter=next.active.source==='wav'||next.active.mode==='calibration'?'test':'real';
-      $$('.filters button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===filter)));
     }
     lastActive=next.active?.id||null;
-    if(currentView()==='bitacora') syncHome();
+    if(currentView()==='ajustes') syncCalibration();
     renderState();renderSessions();
-    if(selected && ['bitacora','historial'].includes(currentView())) await loadDetail();
-  } catch(e) {online=false;renderState(); if(!state) {$('#state-title').textContent='Sin conexión';$('#state-reason').textContent=e.message;$('#state-reason').hidden=false;$('#session-context').hidden=false;$('#app-status').classList.add('offline');$('#state-dot').className='state-dot offline';announceConnection(true);$('#start').disabled=true;}}
+    if(selected && ['ajustes','historial'].includes(currentView())) await loadDetail();
+  } catch(e) {online=false;renderState();renderTraining(); if(!state) {$('#state-title').textContent='Sin conexión';$('#state-reason').textContent=e.message;$('#state-reason').hidden=false;$('#app-status').classList.add('offline');$('#state-dot').className='state-dot offline';announceConnection(true);$('#start').disabled=true;}}
   finally {busy=false;}
 }
 async function diagnostics() {
@@ -439,6 +591,7 @@ async function loadSettings() {
   if(cfg.device!=='auto' && !dev.devices.some(d=>d.id===cfg.device)) select.insertAdjacentHTML('beforeend',`<option value="${esc(cfg.device)}">${esc(cfg.device)} · desconectado</option>`);
   const form=$('#settings-form');
   Object.entries(cfg).forEach(([k,v])=>{const input=form.elements.namedItem(k);if(input) {if(input.type==='checkbox')input.checked=v;else input.value=v;}});
+  syncNotificationPolicy();
   await refreshPushStatus();
   $('#save-settings').disabled=!!state?.active;
   $('#settings-result').textContent=state?.active?'Termina la sesión para modificar los ajustes.':'';
@@ -452,19 +605,32 @@ $('#settings-form').onsubmit=e=>{e.preventDefault();action($('#save-settings'),a
   form.elements.calibrated.checked=result.calibrated;form.elements.notifications.checked=result.notifications;
   message(body.calibrated&&!result.calibrated?'Ajustes guardados. El cambio de captura requiere volver a validar el detector.':'Ajustes guardados.');
 });};
-$('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:$('#mode').value})});await poll();});
+function syncNotificationPolicy() {
+  const grouped=$('#notification-mode').value==='grouped';
+  $('#notification-group-field').hidden=!grouped;
+  $('#notification-group-field input').disabled=!grouped;
+}
+$('#notification-mode').onchange=syncNotificationPolicy;
+$('#start').onclick=()=>action($('#start'),async()=>{await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'absence'})});await poll();});
+$('#training-seconds').oninput=()=>{trainingEdited=true;renderTraining();};
+$('#training-form').onsubmit=e=>{e.preventDefault();action($('#training-start'),async()=>{
+  await api('/api/sessions',{method:'POST',body:JSON.stringify({mode:'training',training_seconds:Number($('#training-seconds').value)})});
+  trainingEdited=false;await poll();
+});};
+$('#training-finish').onclick=()=>action($('#training-finish'),async()=>{
+  await api('/api/session/finish',{method:'POST'});trainingEdited=false;trainingSignature='';await poll();
+  message('Práctica terminada. Revisa los sonidos y anota lo que viste en la cámara.');
+});
 $('#finish').onclick=()=>action($('#finish'),async()=>{const result=await api('/api/session/finish',{method:'POST'});selected=result.id;await poll();await loadDetail(true);message('Sesión terminada. El resumen está listo.');});
 $('#pause').onclick=()=>action($('#pause'),async()=>{await api(`/api/session/${state.active.status==='paused'?'resume':'pause'}`,{method:'POST'});await poll();});
-$('#back-history').onclick=()=>{$('#view-historial').classList.remove('show-detail');$$('#session-list [data-sid]').find(x=>x.dataset.sid===selected)?.focus({preventScroll:true});};
+$('#back-history').onclick=()=>{historyReturnFocus={view:$('#back-history').hash.slice(1),id:selected};};
 $('#settings-form').addEventListener('invalid',e=>{const group=e.target.closest('details');if(group) group.open=true;},true);
 $('#refresh').onclick=()=>action($('#refresh'),poll);
-$$('.filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;$$('.filters button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderSessions();});
 $('#scan').onclick=()=>action($('#scan'),diagnostics);
 $('#diagnose').onclick=()=>action($('#diagnose'),diagnostics);
 async function beginTest(path,options) {
-  const s=await api(path,options);selected=s.id;detailSignature='';filter='test';
-  $$('.filters button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter==='test')));
-  openingTest=true;location.hash='historial';$('#history-detail').append($('#session-detail'));$('#view-historial').classList.add('show-detail');await poll();await loadDetail(true);
+  const s=await api(path,options);selected=s.id;detailSignature='';
+  location.hash=`historial?session=${encodeURIComponent(s.id)}`;await poll();
 }
 $('#calibrate').onclick=()=>action($('#calibrate'),async()=>{await beginTest('/api/sessions',{method:'POST',body:JSON.stringify({mode:'calibration'})});message('Prueba de 20 segundos iniciada. El clip estará en esta sesión al terminar.');});
 $('#synthetic').onclick=()=>action($('#synthetic'),async()=>{await beginTest('/api/test/synthetic',{method:'POST'});message('Prueba de silencio digital iniciada. No es una grabación de Nua.');});

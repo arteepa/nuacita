@@ -98,12 +98,20 @@ class Notifications:
             self._refresh(notification_id)
         return self.status()
 
-    def enqueue(self, eid, label, at, mode, config):
+    def enqueue(self, eid, label, at, config):
         if not self.configured or not config['notifications'] or not config['calibrated']:
             return
         now = time.time()
-        last = self.store.one("SELECT created FROM notifications WHERE state IN ('pending','accepted','partial') ORDER BY created DESC LIMIT 1")
-        state = 'suppressed' if mode == 'absence' and last and now-last['created'] < 120 else 'pending'
+        last = self.store.one(
+            """SELECT n.created FROM notifications n
+               JOIN episodes current ON current.id=?
+               JOIN episodes previous ON previous.id=n.episode_id AND previous.session_id=current.session_id
+               WHERE n.state IN ('pending','accepted','partial')
+               ORDER BY n.created DESC LIMIT 1""", (eid,))
+        episode = self.store.one('SELECT s.mode FROM episodes e JOIN sessions s ON s.id=e.session_id WHERE e.id=?', (eid,))
+        grouped = config.get('notification_mode', 'grouped') == 'grouped' and not (episode and episode['mode'] == 'training')
+        cooldown = config.get('notification_group_seconds', 120)
+        state = 'suppressed' if grouped and last and now-last['created'] < cooldown else 'pending'
         notification_id = uuid.uuid4().hex
         with self.store.tx() as db:
             inserted = db.execute(
@@ -127,6 +135,14 @@ class Notifications:
                 'timestamp': int(time.time()*1000),
             }
         label = {'bark': 'ladrido', 'howl': 'aullido', 'whimper': 'quejido canino'}.get(row['label'], 'vocalización')
+        if row.get('mode') == 'training':
+            return {
+                'title': 'Regresa con calma',
+                'body': f'Posible {label} durante la práctica. Lo ideal es volver antes de que ladre. La próxima salida debe ser más breve.',
+                'tag': f"nua-training-{row['session_id']}",
+                'url': f"/#entrenamiento?session={row['session_id']}",
+                'timestamp': int(row['episode_start']*1000),
+            }
         return {
             'title': f'Posible {label}',
             'body': 'Se detectó una vocalización. El audio no identifica qué perro vocalizó.',
@@ -243,16 +259,22 @@ class Notifications:
 
         rows = self.store.rows(
             '''SELECT d.*,n.expires,s.endpoint,s.p256dh,s.auth,e.id episode_id,e.session_id,
-                      e.start episode_start,e.label
+                      e.start episode_start,e.label,session.mode,session.status session_status
                FROM notification_deliveries d
                JOIN notifications n ON n.id=d.notification_id
                JOIN push_subscriptions s ON s.id=d.subscription_id
                JOIN episodes e ON e.id=n.episode_id
+               JOIN sessions session ON session.id=e.session_id
                WHERE d.state='pending' AND d.next_try<=? AND n.expires>? AND s.disabled=0
                ORDER BY n.created LIMIT 8''',
             (now, now),
         )
         for delivery in rows:
+            if delivery['mode'] == 'training' and delivery['session_status'] != 'active':
+                with self.store.tx() as db:
+                    db.execute("UPDATE notification_deliveries SET state='cancelled',error='La práctica ya terminó.' WHERE notification_id=? AND state='pending'", (delivery['notification_id'],))
+                self._refresh(delivery['notification_id'])
+                continue
             attempts = delivery['attempts'] + 1
             try:
                 self._deliver(delivery, self._payload(delivery), delivery['expires']-time.time())

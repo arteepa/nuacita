@@ -239,13 +239,13 @@ class Engine:
             return wall + time.monotonic()-mono
         return time.time()
 
-    def start(self, source='microphone', mode='absence', path=None):
+    def start(self, source='microphone', mode='absence', path=None, training_seconds=None):
         with self.lock:
             if self.current:
                 raise ValueError('Termina la sesión actual antes de iniciar otra.')
             if not self.detector:
                 raise ValueError(self.model_error or 'El detector todavía no está disponible.')
-            s = self.store.create_session(source, mode)
+            s = self.store.create_session(source, mode, training_seconds=training_seconds)
             self.current = s
             self.last_source = source
             self.token += 1
@@ -272,7 +272,7 @@ class Engine:
 
     def _notify(self, eid, label, at):
         if self.notify and self.current['source']=='microphone' and self.current['mode']!='calibration':
-            self.notify(eid, label, at, self.current['mode'], self.current['config'])
+            self.notify(eid, label, at, self.current['config'])
 
     def _kill_capture(self):
         if self.proc and self.proc.poll() is None:
@@ -299,7 +299,7 @@ class Engine:
 
     def pause(self):
         with self.lock:
-            if not self.current or self.current['status']!='active' or self.current['source']=='wav' or self.current['mode']=='calibration':
+            if not self.current or self.current['status']!='active' or self.current['source']=='wav' or self.current['mode'] in ('calibration', 'training'):
                 raise ValueError('Sólo se puede pausar una sesión de micrófono activa.')
             self.token += 1
             self._kill_capture()

@@ -10,6 +10,7 @@ from pathlib import Path
 DEFAULTS = dict(device="auto", timezone="America/Hermosillo", threshold=0.30,
                 release_threshold=0.15, gap_seconds=3.0, retention_days=7,
                 max_clip_mb=512, notifications=False, calibrated=False,
+                notification_mode="grouped", notification_group_seconds=120,
                 whimpers=False, location="Casa")
 
 
@@ -106,14 +107,18 @@ class Store:
         row = self.one("SELECT id FROM sessions WHERE end IS NULL ORDER BY start DESC LIMIT 1")
         return self.session(row['id']) if row else None
 
-    def create_session(self, source, mode, start=None):
+    def create_session(self, source, mode, start=None, training_seconds=None):
         now = time.time() if start is None else start
         sid = uuid.uuid4().hex
         with self.tx() as db:
             if db.execute('SELECT 1 FROM sessions WHERE end IS NULL').fetchone():
                 raise ValueError('Ya hay una sesión en curso.')
+            config = self.config()
+            if mode == 'training':
+                from .training import plan
+                config['training_plan'] = plan(self, training_seconds)
             db.execute('INSERT INTO sessions(id,start,status,source,mode,config,cursor) VALUES (?,?,?,?,?,?,?)',
-                       (sid, now, 'active', source, mode, json.dumps(self.config()), now))
+                       (sid, now, 'active', source, mode, json.dumps(config), now))
         return self.session(sid)
 
     def _interval(self, db, sid, start, end, kind, reason):
